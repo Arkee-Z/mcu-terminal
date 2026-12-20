@@ -1,0 +1,21 @@
+=== ESP32 normal-terminal clean build 20261220-231701 ===
+Host: Windows PowerShell 5.1, normal process (outside the DSH workspace sandbox)
+Project: fresh copy of examples/esp32-blink at C:\mcu\esp32-blink (ASCII path)
+Command: .\mcu.cmd build -Target esp32 -Project C:\mcu\esp32-blink
+BUILD_EXIT=0 BUILD_SECONDS=141
+ARTIFACT firmware.bin 147952
+ARTIFACT firmware.elf 3022172
+ARTIFACT bootloader.bin 25904
+ARTIFACT partitions.bin 3072
+FIRMWARE_SHA256=78E2FE5ED6A79FDF832CDCE679D51D5B26268B4D7E49F6CF6883E8E627F28302
+MERGE_EXIT=0 MERGE_SECONDS=0.2 MERGED_SIZE=213488
+MERGED_SHA256=2D51C2ABE88F29C92FFC9CB1FA16F6939E47D67613C5098DDE8DA9A1AD43C5E3
+ESP32_NORMAL_BUILD=SUCCESS
+
+Later incremental build with the same command:
+  PlatformIO: [SUCCESS] Took 4.41 seconds
+
+The first build window's doctor/detect exited 1 because Get-PortHint assigned
+to the read-only automatic variable $PID (only reached once COM7 existed).
+That bug was fixed in mcu.ps1; the follow-up normal-terminal run shows
+DETECT_EXIT=0 DOCTOR_EXIT=0 (see esp32-normal-flash-monitor-summary.txt).

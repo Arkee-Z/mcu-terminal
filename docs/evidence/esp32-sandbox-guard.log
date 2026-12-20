@@ -1,0 +1,3 @@
+﻿NOTE: PlatformIO core directory (~/.platformio) is not writable here (sandbox). Using kit-local .pio-state state and the bundled compatibility shim; installed platforms/packages are reused.
+ERROR: ESP-IDF builds use CMake/Ninja. In this workspace-write sandbox, ninja cannot spawn cmd.exe, so the build stalls at 'Reading CMake configuration...'. Run this command in a normal PowerShell window outside the DSH sandbox instead (the installed ESP-IDF toolchain works there; STM32 and Arduino/SCons builds are unaffected). Pass -AllowSandbox to attempt it here anyway.
+

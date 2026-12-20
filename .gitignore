@@ -1,0 +1,13 @@
+# PlatformIO build output (per example)
+**/.pio/
+# Python caches
+__pycache__/
+*.pyc
+# Local scratch / experimental files
+.tmp-work/
+# PlatformIO state when running under a read-only ~/.platformio sandbox
+.pio-state/
+# Raw vendor/demo firmware backups stay local (hashes are recorded in backups/SHA256SUMS.txt)
+backups/*.bin
+backups/*.hex
+backups/*.elf

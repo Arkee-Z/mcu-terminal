@@ -1,0 +1,7 @@
+﻿STM32 original 64KB flash backup vs OpenOCD-restored readback (via mcu.cmd -Firmware, default openocd; final args include transport select swd + reset_config none)
+backup  : 9CA0BBC9CB5998E0D352B0F92B7B03D32E4B22AAE415C8BC64DD208BBA1A3650
+readback: 9CA0BBC9CB5998E0D352B0F92B7B03D32E4B22AAE415C8BC64DD208BBA1A3650
+MATCH   : True
+
+Backup file: mcu-terminal/backups/stm32f103rc-64k-original-20261220-225446.bin (65536 bytes)
+Readback file (session scratch, not shipped): .tmp-work/lead-restore-readback2.bin (65536 bytes)

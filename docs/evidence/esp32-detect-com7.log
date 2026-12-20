@@ -1,0 +1,11 @@
+==> Serial ports (USB/UART)
+  COM7     Silicon Labs CP210x USB to UART Bridge (COM7)
+           CP210x USB-UART bridge: common on ESP32 boards (also used by some STM32 boards). Choose the target explicitly.
+  Skipped Bluetooth/virtual ports: COM5, COM4, COM6, COM3
+
+==> Debug probes (pyOCD)
+  #   Probe/Board    Unique ID                  Target  
+  --------------------------------------------------------
+    0   STM32 STLink   37FF71064E57343676BF1443   n/a
+
+NOTE: ESP32 flash needs a serial port (-Port COMx); STM32 flash uses the ST-Link probe and needs no port.

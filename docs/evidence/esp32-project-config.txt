@@ -1,0 +1,25 @@
+﻿Computed project configuration for C:\Users\Administrator\OneDrive\文档\deepseek-harness\default-workspace\mcu-terminal\examples\esp32-blink
+platformio
+----------
+default_envs   =  esp32dev
+platforms_dir  =  C:\Users\Administrator\.platformio\platforms
+packages_dir   =  C:\Users\Administrator\.platformio\packages
+cache_dir      =  C:\Users\Administrator\OneDrive\文档\deepseek-harness\default-workspace\mcu-terminal\.pio-state\cache
+
+env:esp32dev
+------------
+platform       =  espressif32@9.0.0
+board          =  esp32dev
+framework      =  espidf
+monitor_speed  =  115200
+upload_speed   =  921600
+
+env:esp32dev-arduino
+--------------------
+platform          =  espressif32@9.0.0
+board             =  esp32dev
+framework         =  arduino
+monitor_speed     =  115200
+upload_speed      =  921600
+build_src_filter  =  +<arduino_main.cpp>
+

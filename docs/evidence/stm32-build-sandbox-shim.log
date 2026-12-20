@@ -1,0 +1,24 @@
+NOTE: PlatformIO core directory (~/.platformio) is not writable here (sandbox). Using kit-local .pio-state state and the bundled compatibility shim; installed platforms/packages are reused.
+==> Building stm32: C:\Users\Administrator\OneDrive\文档\deepseek-harness\default-workspace\mcu-terminal\examples\stm32-blink
+Processing bluepill_f103c8 (platform: ststm32; board: bluepill_f103c8; framework: stm32cube)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/ststm32/bluepill_f103c8.html
+PLATFORM: ST STM32 (20.1.0) > BluePill F103C8
+HARDWARE: STM32F103C8T6 72MHz, 20KB RAM, 64KB Flash
+DEBUG: Current (stlink) External (blackmagic, cmsis-dap, jlink, stlink)
+PACKAGES: 
+ - framework-stm32cubef1 @ 1.8.7 
+ - tool-ldscripts-ststm32 @ 0.3.0 
+ - toolchain-gccarmnoneeabi @ 1.70201.0 (7.2.1)
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 28 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Checking size .pio\build\bluepill_f103c8\firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [          ]   0.2% (used 44 bytes from 20480 bytes)
+Flash: [          ]   1.8% (used 1192 bytes from 65536 bytes)
+========================= [SUCCESS] Took 1.14 seconds =========================
