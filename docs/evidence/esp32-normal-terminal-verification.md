@@ -73,7 +73,7 @@ python -m esptool --chip esp32 merge-bin -o merged-idf.bin --flash-mode dio --fl
 ## 5. 验证边界
 
 - **已验证**：ESP-IDF 构建（ASCII 路径）、`merge-bin`、PlatformIO upload、esptool 合并镜像直刷、串口输出、交互式 monitor、COM7/CP210x 驱动识别。
-- **未验证/未实测**：Arduino env `esp32dev-arduino`（`framework-arduinoespressif32` 未安装，本次没有安装它）；板载 LED 是否物理接在 GPIO2（串口日志与代码已确认 GPIO2 翻转，实物 LED 需肉眼或原理图确认）；`boot_app0.bin` 相关的 Arduino 合并镜像。
+- **未验证/未实测（截至本次 ESP-IDF 记录）**：Arduino env `esp32dev-arduino`（`framework-arduinoespressif32` 当时未安装）；板载 LED 是否物理接在 GPIO2（串口日志与代码已确认 GPIO2 翻转，实物 LED 需肉眼或原理图确认）；`boot_app0.bin` 相关的 Arduino 合并镜像。**后续进展**：Arduino env 与 Arduino 合并镜像已在 2026-12-21 验证，见 [esp32-arduino-verification.md](esp32-arduino-verification.md)。
 - **DSH 沙箱限制仍在**：在 workspace-write 沙箱中，ESP-IDF 的 CMake/Ninja 无法完成（`ninja → cmd.exe`），所以上面的验证都在普通 PowerShell 中完成；沙箱内 CLI 仍会快速拦截并提示（见 [esp32-sandbox-guard.log](esp32-sandbox-guard.log)）。
 - **kit 路径限制**：kit 位于含中文的路径，ESP-IDF 构建必须使用纯 ASCII 副本（`-Project C:\mcu\esp32-blink`）；`mcu.ps1` 已对非 ASCII 的 ESP-IDF 构建路径做快速失败并给出复制命令。Arduino env 不使用 CMake，不受此路径问题影响。
 

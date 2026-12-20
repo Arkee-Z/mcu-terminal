@@ -13,12 +13,12 @@
 
 - 系统：Windows PowerShell 5.1；`Get-ExecutionPolicy -List` 全部 `Undefined`（默认 Restricted），`.\mcu.ps1` 会被拦，`.\mcu.cmd` 正常。
 - 工具：Python 3.15.2（`C:\Python315\python.exe`）、PlatformIO Core 6.2.0、esptool 5.7.0、pyOCD 0.47.0 + prettytable 3.19.0、OpenOCD（PlatformIO 自带的 tool-openocd）。
-- 探针（2026-12-21 收尾时两个）：① 独立 ST-Link V2（`0483:3748`，唯一 ID `37FF71064E57343676BF1443`，无 VCP）→ STM32F103；② 板载 ST-Link V2-1（`0483:374B`，唯一 ID `066CFF343339415043225136`，VCP COM8）→ NUCLEO-F030R8。`pyocd list` 会把 Nucleo 标为 `NUCLEO-F030R8`。F103 默认 PlatformIO 上传与 OpenOCD 还原此前已实测；**本轮 F103 串口验证走 CH340 UART bootloader**（`-Env f103-serial -Port COM9`，BOOT0 高），ST-Link 收尾重新识别但未用新 UART 固件重测；pyOCD 仅限读/小镜像，见 [3](#3-pyocd-报-invalid-value-for-hrules)。F030 的烧录用示例自定义 upload 自动选择探针（见 [15](#15-多个-st-link--f030-烧录用错探针)）。
-- 串口（2026-12-21 收尾）：F030 的板载 ST-Link VCP 是 **COM8**（`USB VID:PID=0483:374B`，STM32 USART2）；F103 的 **CH340** USB-UART 是 **COM9**（`USB VID:PID=1A86:7523`，USART1 PA9/PA10）；ESP32 的 CP210x 此前在 **COM7**（`USB VID:PID=10C4:EA60`），收尾快照中未枚举（可能被拔掉/换口）；COM3–COM6 是蓝牙虚拟串口（`BTHENUM`），`detect` 会跳过。
+- 探针：2026-12-21 F103/F030 验证时连接两个 ST-Link：① 独立 ST-Link V2（`0483:3748`，唯一 ID `37FF71064E57343676BF1443`，无 VCP）→ STM32F103；② 板载 ST-Link V2-1（`0483:374B`，唯一 ID `066CFF343339415043225136`，VCP COM8）→ NUCLEO-F030R8。`pyocd list` 会把 Nucleo 标为 `NUCLEO-F030R8`。F103 默认 PlatformIO 上传与 OpenOCD 还原此前已实测；F103 串口验证走 CH340 UART bootloader（`-Env f103-serial -Port COM9`，BOOT0 高）；pyOCD 仅限读/小镜像，见 [3](#3-pyocd-报-invalid-value-for-hrules)。F030 的烧录用示例自定义 upload 自动选择探针（见 [15](#15-多个-st-link--f030-烧录用错探针)）。**Arduino 验证收尾时 STM32 未连接，`detect` 无探针。**
+- 串口：2026-12-21 Arduino 验证收尾时只有 **COM7**（ESP32 CP210x，`USB VID:PID=10C4:EA60`）；F103/F030 验证时另有 F030 的 ST-Link VCP **COM8**（`0483:374B`）和 F103 的 **CH340 COM9**（`1A86:7523`，USART1 PA9/PA10）。COM3–COM6 是蓝牙虚拟串口（`BTHENUM`），`detect` 会跳过。
 - STM32F103：**已完成串口 monitor 实机验证**（外部 CH340 → COM9；示例加入 USART1 115200 8N1 + `SCB->VTOR` 修正；`flash -Target stm32 -Env f103-serial -Port COM9` 走 UART bootloader 2.31 s 成功；`monitor -Target stm32 -Port COM9` 输出 `LED ON/LED OFF`）。当前 `BOOT0` 高，正常上电运行需切回 0；细节见 [stm32.md](stm32.md) §8 与 [16](#16-stm32f103-uart-bootloader-烧录与-vtor)。
-- ESP32：**已在普通 PowerShell + ASCII 构建副本 `C:\mcu\esp32-blink` 中完成实机验证**（ESP-IDF 构建 141 s、PlatformIO 上传、esptool 合并镜像直刷、串口输出、交互式 monitor；硬件 ESP32-D0WD-V3，MAC `f4:2d:c9:71:3b:68`）。DSH 沙箱里 ESP-IDF 的 CMake/Ninja 仍会卡在 `Reading CMake configuration...`，所以 ESP32 构建要在普通 PowerShell 中做；Arduino env 仍未安装框架、未验证。详见 [esp32.md](esp32.md) 和 [evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)。
+- ESP32：**ESP-IDF 已在普通 PowerShell + ASCII 构建副本 `C:\mcu\esp32-blink` 完成实机验证**（构建 141 s、PlatformIO 上传、esptool 合并镜像直刷、串口输出、交互式 monitor；ESP32-D0WD-V3，MAC `f4:2d:c9:71:3b:68`）。**Arduino env `esp32dev-arduino` 也已于 2026-12-21 验证**（框架 4.40000.0 + esp32-libs 4.0.0；当前终端内 SCons 构建 34.11 s、PlatformIO 上传 12.46 s、串口/monitor、合并镜像直刷 3.7 s）。DSH 沙箱里 ESP-IDF 的 CMake/Ninja 仍会卡在 `Reading CMake configuration...`；Arduino env 用 SCons，不受此限制。平台还声明了非必需的 933MB `toolchain-riscv32-esp`，本机 Arduino 验证时跳过。详见 [esp32.md](esp32.md)、[evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)、[evidence/esp32-arduino-verification.md](evidence/esp32-arduino-verification.md)。
 - STM32F030R8：**已完成实机验证**（`examples\stm32f030r8-blink`：构建首次 195.43 s 含安装 CubeF0、增量 0.97 s、烧录 `Verified OK`、COM8 串口输出 banner + LED ON/OFF、交互式 monitor；原始 64KB 备份写回后回读 SHA256 一致）。细节见 [stm32f030.md](stm32f030.md) 与 [evidence/](evidence/README.md)。
-- 这套环境收尾时：`detect` 显示 `COM8`（F030 ST-Link VCP）+ `COM9`（F103 CH340）+ `Skipped Bluetooth/virtual ports: COM3...` + 两个 `STM32 STLink`；`doctor` 结尾是 `Result: core tools are ready.`。ESP32 接回后应再出现 `COM7`（CP210x）。
+- 这套环境：2026-12-21 Arduino 验证收尾时 `detect` 显示 `COM7`（ESP32 CP210x）+ `Skipped Bluetooth/virtual ports: COM3...`，无 STM32 探针；F103/F030 验证时曾显示 `COM8` + `COM9` + 两个 `STM32 STLink`。`doctor` 结尾是 `Result: core tools are ready.`。以当前 `detect` 为准。
 - 在受限沙箱里（本机 `C:\Users\Administrator\.platformio` 不可写）运行 `build/flash/monitor` 时，`mcu.ps1` 会自动启用 `tools\pio_sandbox`：可写缓存放到 kit 本地 `.pio-state\`，复用 `~/.platformio` 的 core/venv/平台/包，并打印一条 `NOTE: PlatformIO core directory (~/.platformio) is not writable here (sandbox)...`；这是预期回退，不是错误（见 [11](#11-沙箱--pip-临时目录--权限错误)）。ESP-IDF 构建在沙箱里会被 CLI 拦截（见 [11](#11-沙箱--pip-临时目录--权限错误)）。
 
 ## 症状索引
@@ -41,6 +41,7 @@
 | `mcu.ps1` 被执行策略拦截、参数报错 | [14](#14-mcups1-被执行策略拦截--命令参数错误) |
 | 多个 ST-Link、F030 烧录用错探针、`Failed to read memory at 0x40015808` | [15](#15-多个-st-link--f030-烧录用错探针) |
 | F103 UART bootloader 烧录失败 / 烧完只有启动 banner / 复位不运行 | [16](#16-stm32f103-uart-bootloader-烧录与-vtor) |
+| ESP32 Arduino env 缺框架、首次下载卡住、933MB riscv32 工具链 | [9.3](#93-其它常见问题)（另见 [esp32.md](esp32.md) §2） |
 | pyOCD commander 写文件路径被反斜杠吃掉 | [附](#附pyocd-commander-的文件路径陷阱) |
 
 ---
@@ -50,7 +51,7 @@
 **症状**：`detect` 输出 `No USB/UART serial ports found.`；`python -m platformio device list` 只有蓝牙口；设备管理器里板子带黄色感叹号；`-Port COMx` 报 `could not open port`。
 
 **原因**
-- 板子没插、USB 线是纯充电线，或当前没接（本机 ESP32 此前在 COM7；2026-12-21 收尾快照中未枚举，接回或换机器/线缆时可能重新枚举成别的 COM；F103 的 CH340 是 COM9、F030 VCP 是 COM8）。
+- 板子没插、USB 线是纯充电线，或当前没接（本机 ESP32 在 COM7；F103 的 CH340 是 COM9、F030 VCP 是 COM8；换机器/线缆时可能重新枚举成别的 COM，以 `detect` 为准）。
 - USB-UART 桥驱动没装：CP2102 用 Silicon Labs CP210x VCP，CH340/CH341 用 WCH 驱动。
 - 有些 ESP32 板是原生 USB（ESP32-C3/S3 等），不是 CP2102/CH340，驱动和端口行为不同。
 - pyserial 缺失时 `detect` 会提示 `No serial ports reported (pyserial may be missing)`。
@@ -393,7 +394,7 @@ python -m platformio --version
 **修复**
 1. 区分两件事：
    - **构建/烧录**：在 DSH 沙箱里也可以用 `.\mcu.cmd`。`mcu.ps1` 发现 `~/.platformio` 不可写时，会自动启用 `tools\pio_sandbox`：只把可写缓存重定向到 kit 本地的 `.pio-state\`，core/venv/平台/包仍复用 `~/.platformio`，包锁文件置空；终端会打印 `NOTE: PlatformIO core directory (~/.platformio) is not writable here (sandbox)...`，这是预期回退。`.pio-state\` 是可删缓存（已进 `.gitignore`）；按 README 的说法删掉不影响源码或备份。STM32 构建不受影响。
-   - **ESP-IDF 的 CMake/Ninja 构建**：在 DSH 沙箱里会卡在 `Reading CMake configuration...`（Ninja 的 try_compile 通过 `cmd.exe` 启动失败；最小 CMake+Ninja 工程同样会卡），这不是 ESP32 工程代码的问题，换普通 Windows Terminal 构建。**普通 PowerShell 中已验证可完成**：2026-12-20 用 ASCII 工程副本 `C:\mcu\esp32-blink` 全新构建 141 s，并完成 PlatformIO 上传、esptool 合并镜像直刷、串口和 monitor 验证（[evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)）。`mcu.ps1` 现在会在沙箱里**默认拦截** ESP-IDF（`esp32dev`）构建并快速报错，避免卡死；`-AllowSandbox` 只用于强行尝试，仍然会卡，不是修复。Arduino env（`esp32dev-arduino`）首次还需要联网下载框架；沙箱内子进程网络受限，装不上，同样换普通终端。因此 ESP32 构建别在 DSH 沙箱里做。**另外**，ESP-IDF 工程路径含中文时，`mcu.ps1` 也会快速拦截并提示复制到 ASCII 路径（见第 4 节）。
+   - **ESP-IDF 的 CMake/Ninja 构建**：在 DSH 沙箱里会卡在 `Reading CMake configuration...`（Ninja 的 try_compile 通过 `cmd.exe` 启动失败；最小 CMake+Ninja 工程同样会卡），这不是 ESP32 工程代码的问题，换普通 Windows Terminal 构建。**普通 PowerShell 中已验证可完成**：2026-12-20 用 ASCII 工程副本 `C:\mcu\esp32-blink` 全新构建 141 s，并完成 PlatformIO 上传、esptool 合并镜像直刷、串口和 monitor 验证（[evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)）。`mcu.ps1` 现在会在沙箱里**默认拦截** ESP-IDF（`esp32dev`）构建并快速报错，避免卡死；`-AllowSandbox` 只用于强行尝试，仍然会卡，不是修复。**Arduino env 用 SCons，不触发该拦截**：本机 2026-12-21 已装框架并在当前终端内完成构建/上传/串口/monitor 验证；首次安装框架包（或平台包）仍需要联网，网络受限时换普通终端安装。因此“DSH 沙箱里不能构建 ESP32”只针对 ESP-IDF，不适用于已装框架的 Arduino env。**另外**，ESP-IDF 工程路径含中文时，`mcu.ps1` 也会快速拦截并提示复制到 ASCII 路径（见第 4 节）。
    - **装包/改环境**（`pip install` 等）：要到普通 Windows Terminal / PowerShell 里做；本机 `~/.platformio` 在沙箱里不可写，别和权限硬碰。
 2. 在沙箱里不要绕过 `mcu.cmd` 直接跑 `python -m platformio run`：那样拿不到上面的回退，容易报锁文件/lock 创建失败。手工排查也优先用 `mcu.cmd`；必须在沙箱里直跑 PlatformIO 时，先让 `mcu.ps1` 触发一次回退并保留它设置的环境。
 3. 临时目录/缓存权限问题时，可在当前会话显式指定可写目录（用前确认存在且可写）：

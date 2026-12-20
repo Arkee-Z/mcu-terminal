@@ -1,0 +1,15 @@
+diff --git a/platform.py b/platform.py
+index 2a5f94a..e157c94 100644
+--- a/platform.py
++++ b/platform.py
+@@ -60,6 +60,10 @@ class Espressif32Platform(PlatformBase):
+ 
+         if frameworks == ["arduino"]:
+             self.packages["framework-arduinoespressif32-%s-libs" % mcu]["optional"] = False
++            if mcu == "esp32":
++                # ESP32 (Xtensa) does not use the RISC-V toolchain. The platform
++                # declares it non-optional for Arduino; skip the 933 MB download.
++                self.packages.pop("toolchain-riscv32-esp", None)
+         if "espidf" in frameworks:
+             # Common packages for IDF and mixed Arduino+IDF projects
+             for p in self.packages:

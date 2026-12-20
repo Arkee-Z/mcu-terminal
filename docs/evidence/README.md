@@ -59,7 +59,23 @@
 | `esp32-chip-identity.log` | esptool 读取的芯片身份：`ESP32-D0WD-V3` rev3.1、MAC `f4:2d:c9:71:3b:68` |
 | `esp32-detect-com7.log` | 普通终端 `detect`：COM7（CP210x）+ ST-Link |
 
-未验证项：Arduino env `esp32dev-arduino`（`framework-arduinoespressif32` 未安装）；实物 LED 是否物理接在 GPIO2（串口确认 GPIO2 在翻转，实物需肉眼/原理图确认）；Arduino 的 `boot_app0.bin` 合并镜像。
+未验证项：实物 LED 是否物理接在 GPIO2（串口确认 GPIO2 在翻转，实物需肉眼/原理图确认）。
+
+### ESP32 Arduino env（`esp32dev-arduino`，2026-12-21）
+
+结论：Arduino env 构建、PlatformIO 上传、串口、交互式 monitor、Arduino 合并镜像 + esptool 直刷均已验证。完整记录见 [`esp32-arduino-verification.md`](esp32-arduino-verification.md)。
+
+| 文件 | 内容 |
+|---|---|
+| `esp32-arduino-verification.md` | 端到端记录：框架版本/安装、构建、PlatformIO 上传、monitor、合并镜像、RISC-V 工具链跳过说明 |
+| `esp32-arduino-build.log` | `build -Env esp32dev-arduino`：`[SUCCESS]` 34.11 s；RAM 23208/327680 B（7.1%）、Flash 287613/1310720 B（21.9%） |
+| `esp32-arduino-flash.log` | PlatformIO 上传：bootloader@0x1000、partitions@0x8000、`boot_app0.bin`@0xe000、firmware@0x10000；Hash verified；12.46 s |
+| `esp32-arduino-serial.log` | COM7 串口输出：ESP32 启动日志、`ESP32 Arduino blink: LED on GPIO2, serial 115200 8N1`、`LED ON`/`LED OFF`（各 5 次） |
+| `esp32-arduino-merge.log` | esptool 5.7.0 `merge-bin` 输出：写入 `merged-arduino.bin` |
+| `esp32-arduino-esptool-flash.log` | `-Method esptool` 把合并镜像写到 0x0：Hash verified，3.7 s |
+| `esp32-arduino-esptool-serial.log` | 直刷后的串口输出：banner + `LED ON`/`LED OFF`（各 4 次） |
+| `esp32-arduino-merged.bin` | 357120 B，SHA256 `BDEEDB67…61ECE2`；与 `examples\esp32-blink\merged-arduino.bin` 相同 |
+| `espressif32-9.0.0-skip-riscv32-arduino.patch` | 本机跳过 `toolchain-riscv32-esp` 的 `platform.py` 改动样例（ESP32 用 Xtensa，不需要该 933MB 工具链） |
 
 ### ESP32 沙箱 / Unicode 调查（背景，不是当前验证结论）
 
@@ -95,13 +111,20 @@
 .\mcu.cmd monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
 # 备份 .bin 在本地时：按 backups/README.md §2 的 OpenOCD 显式探针命令写回
 
-# ESP32：必须在普通 PowerShell 窗口（不要在 DSH 沙箱内），并用纯 ASCII 工程路径
+# ESP32 ESP-IDF：必须在普通 PowerShell 窗口（不要在 DSH 沙箱内），并用纯 ASCII 工程路径
 Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 .\mcu.cmd build   -Target esp32 -Project C:\mcu\esp32-blink
 .\mcu.cmd flash   -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink
 .\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
 # 或者直接烧合并镜像（不需要重新构建）
 .\mcu.cmd flash   -Target esp32 -Port COM7 -Method esptool -Firmware examples\esp32-blink\merged-idf.bin -Address 0x0
+
+# ESP32 Arduino env（2026-12-21 已验证；Arduino 用 SCons，不需要普通 PowerShell）
+.\mcu.cmd build   -Target esp32 -Env esp32dev-arduino -Project C:\mcu\esp32-blink
+.\mcu.cmd flash   -Target esp32 -Port COM7 -Env esp32dev-arduino -Project C:\mcu\esp32-blink
+.\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Env esp32dev-arduino -Baud 115200
+# Arduino 合并镜像（含 boot_app0.bin）直刷
+.\mcu.cmd flash   -Target esp32 -Port COM7 -Method esptool -Firmware examples\esp32-blink\merged-arduino.bin -Address 0x0
 ```
 
 > 原始固件 `backups\*.bin` 只在本机保留，不提交到公开 GitHub 仓库；从仓库克隆后先备份自己的板子再烧录。

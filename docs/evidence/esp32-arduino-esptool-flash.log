@@ -1,0 +1,36 @@
+==> Flashing C:\mcu\esp32-blink\merged-arduino.bin to ESP32 at 0x0 on COM7 (esptool)
+esptool v5.7.0
+Serial port COM7:
+Connecting....
+Connected to ESP32 on COM7:
+Chip type:          ESP32-D0WD-V3 (revision v3.1)
+Features:           Wi-Fi, BT, Dual Core + LP Core, 240MHz, Vref calibration in eFuse, Coding Scheme None
+Crystal frequency:  40MHz
+MAC:                f4:2d:c9:71:3b:68
+
+Uploading stub flasher...
+Running stub flasher...
+Stub flasher running.
+Changing baud rate to 921600...
+Changed.
+
+Configuring flash size...
+Flash will be erased from 0x00000000 to 0x00057fff...
+Compressed 357120 bytes to 184362...
+Writing at 0x00010555 ==>                              8.9% 16.00kB/180.04kB [0s] 
+Writing at 0x0001c07c =====                           17.8% 32.00kB/180.04kB [0s] 
+Writing at 0x000240ec =======>                        26.7% 48.00kB/180.04kB [1s] 
+Writing at 0x000295b8 ==========>                     35.5% 64.00kB/180.04kB [1s] 
+Writing at 0x0002e97a =============                   44.4% 80.00kB/180.04kB [1s] 
+Writing at 0x00033ef6 ===============>                53.3% 96.00kB/180.04kB [2s] 
+Writing at 0x00039f8c ==================>             62.2% 112.00kB/180.04kB [2s] 
+Writing at 0x00042be5 =====================           71.1% 128.00kB/180.04kB [2s] 
+Writing at 0x0004a461 =======================>        80.0% 144.00kB/180.04kB [2s] 
+Writing at 0x0004fed2 ==========================>     88.9% 160.00kB/180.04kB [3s] 
+Writing at 0x00055906 =============================   97.8% 176.00kB/180.04kB [3s] 
+Writing at 0x00057300 ============================== 100.0% 180.04kB/180.04kB [3s] 
+Wrote 357120 bytes (184362 compressed) at 0x00000000 in 3.7 seconds (774.2 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Hard resetting via RTS pin...

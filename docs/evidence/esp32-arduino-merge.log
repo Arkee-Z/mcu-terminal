@@ -1,0 +1,4 @@
+esptool v5.7.0
+HINT: Consider using --format hex to avoid flashing unused 0xFF padding between input regions.
+SHA digest in image updated.
+Wrote 0x57300 bytes to file 'merged-arduino.bin', ready to flash to offset 0x0.
