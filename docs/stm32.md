@@ -1,12 +1,12 @@
-# STM32 纯终端流程（PlatformIO + STM32Cube + ST-Link V2）
+# STM32F103 纯终端流程（PlatformIO + STM32Cube + ST-Link V2 / UART bootloader）
 
 配套工程：[`examples/stm32-blink`](../examples/stm32-blink/) · 报错速查：[`troubleshooting.md`](troubleshooting.md) · 学习路线：[`route.md`](route.md)
 
 > 除特别说明外，命令都在 **kit 根目录**（`mcu-terminal\`）执行。`.\mcu.cmd` 与 `.\mcu.ps1` 等价（`mcu.cmd` 只在本进程内设置 ExecutionPolicy Bypass）。
 >
-> 本文所有“实测”结果来自 2026-12-20 连接在这台机器上的一块 STM32F103 板和 ST-Link V2；关键实测日志已整理到 [`docs/evidence/`](evidence/README.md)，会话临时目录 `.tmp-work\` 不属于交付物。
+> 本文所有“实测”结果来自 2026-12-20/21 连接在这台机器上的一块 STM32F103 板、独立 ST-Link V2 和 CH340 USB-UART（COM9）；关键实测日志已整理到 [`docs/evidence/`](evidence/README.md)，会话临时目录 `.tmp-work\` 不属于交付物。
 >
-> 本文针对 **STM32F103** 板。新接入的 NUCLEO-F030R8（板载 ST-Link + VCP 串口）见 [stm32f030.md](stm32f030.md)。本机现在同时连接两个 ST-Link，F103 默认流程仍按本文工作；多探针选择见 [troubleshooting.md](troubleshooting.md) §15。
+> 本文针对 **STM32F103** 板。新接入的 NUCLEO-F030R8（板载 ST-Link + VCP 串口）见 [stm32f030.md](stm32f030.md)。F103 现在有两条烧录路径：ST-Link/SWD（默认 env）和 UART bootloader（`-Env f103-serial`，CH340 在 PA9/PA10）。本轮串口验证使用 **UART bootloader**：当前 `BOOT0` 为高（下载模式），app 由 `stm32flash -g` 启动；正常上电运行请把 BOOT0 切回 0。多探针选择见 [troubleshooting.md](troubleshooting.md) §15。
 
 ## 0. 实测结论（先看这里）
 
@@ -16,13 +16,14 @@
 | 目标芯片 | `DBGMCU_IDCODE` @ `0xE0042000` = `0x00006410` → STM32F10x **中容量**（DEV_ID `0x410`）；Flash 容量 @ `0x1FFFF7E0` = `0xFFFF0040` → **64KB** |
 | 板型 | 只能确认是 STM32F103 中容量、64KB Flash；**不能**据此认定是 Blue Pill/F103C8T6。工程使用最接近的现成板级定义 `bluepill_f103c8`（STM32F103xB，64KB Flash / 20KB RAM）。HARDWARE 行里的 `STM32F103C8T6` 来自板级定义，不是实测型号 |
 | 原固件 | 备份中可读到 Keil MCBSTM32 的 USB Mass Storage 演示（`This is a USB Memory Device demonstration for the Keil MCBSTM32 Board with ST STM32F103RBT6.`），是演示固件，不是生产固件 |
-| 构建 | ✅ `Flash 1192 B / 65536 B (1.8%)`，`RAM 44 B / 20480 B (0.2%)`；清空后首次编译 PlatformIO 计时 4.17 s（含进程启动约 4.9 s） |
-| 默认烧录 | ✅ `.\mcu.cmd flash -Target stm32`（`upload_protocol = stlink` → OpenOCD 0.12.0）`** Verified OK **`，PlatformIO 计时 1.83–1.97 s，含启动约 3.6 s |
-| 运行证据 | ✅ GPIOC->ODR (`0x4001100C`) bit13 在 `0x00002000` 与 `0x00000000` 之间交替，7 次采样、间隔 600 ms（见 §6） |
+| 构建 | ✅ 当前 UART 版本 `Flash 2156 B / 65536 B (3.3%)`，`RAM 116 B / 20480 B (0.6%)`；增量构建 PlatformIO 计时 1.22 s。早期仅 blink 版本为 Flash 1192 B / RAM 44 B（首次 4.17 s） |
+| ST-Link 烧录 | ✅ 已验证（早期仅 blink 固件）：`.\mcu.cmd flash -Target stm32`（`upload_protocol = stlink` → OpenOCD 0.12.0）`** Verified OK **`，PlatformIO 计时 1.83–1.97 s。本轮收尾 ST-Link 重新识别，但未用新的 UART 固件重测这条路径 |
+| UART bootloader 烧录 | ✅ **本轮串口验证实际使用**：`.\mcu.cmd flash -Target stm32 -Env f103-serial -Port COM9` → PlatformIO → `stm32flash`；`Wrote ... Done` / `Starting execution at address 0x08000000... done.`，2.31 s；要求 BOOT0=1、CH340 在 PA9/PA10（见 §6.1、§8） |
+| 运行证据 | ✅ 串口：COM9 连续 `LED ON`/`LED OFF`（本轮）；✅ SWD（早期 blink 固件）：GPIOC->ODR (`0x4001100C`) bit13 在 `0x00002000` 与 `0x00000000` 之间交替，7 次采样、间隔 600 ms（见 §6） |
 | 备份 | `backups\stm32f103rc-64k-original-20261220-225446.bin`，65536 B，SHA256 `9CA0BBC9CB5998E0D352B0F92B7B03D32E4B22AAE415C8BC64DD208BBA1A3650`；两次读取哈希一致；已用 OpenOCD 写回并回读校验一致（见 §9） |
-| 串口/monitor | ❌ F103 未实测：ST-Link V2 适配器没有 VCP；本机 COM7 的 CP210x 接的是 ESP32，COM8 是 F030 的 VCP；F103 未外接 USB-UART；示例也只闪灯、不打印（见 §8）。F030 的板载 VCP 串口已实测，见 [stm32f030.md](stm32f030.md) |
+| 串口/monitor | ✅ **已验证**：外部 CH340 USB-UART（`1A86:7523`）接 PA9/PA10 → **COM9**；USART1 115200 8N1；`monitor -Target stm32 -Port COM9` 输出 `LED ON`/`LED OFF`。ST-Link V2 本身没有 VCP（见 §8） |
 | 安全 | 全程未做 mass erase / chip erase，未写 option bytes；结束时只读检查 `0x1FFFF800` = `0xFFFF5AA5`（RDP=`0xA5`，未开读保护） |
-| 当前芯片状态 | `examples\stm32-blink` 的 blink 固件（已逐字节核对），内核 Running。原始 Keil 演示固件只在 `backups\` 里，**不在芯片上** |
+| 当前芯片状态 | 当前运行带 USART1 输出的 `examples\stm32-blink`（PC13 blink + COM9 `LED ON/OFF`），由 UART bootloader 的 GO 启动；`BOOT0` 高，正常上电自启动需切回 0。原始 Keil 演示固件只在 `backups\` 里，**不在芯片上** |
 
 ## 1. 工具版本与目录
 
@@ -60,11 +61,12 @@ mcu-terminal\
 - 排针位置以板子丝印为准；接线前断电，确认电源电压。
 - 板子上的 `BOOT0` 跳线保持 **0**（从主 Flash 启动），`BOOT1` 也保持 0。`BOOT0=1` 会进系统 bootloader，SWD 仍能烧录，但复位后不会运行你的程序。
 
-### 2.2 串口（可选，本机未接）
+### 2.2 串口：USART1 + CH340（本机 COM9，已接并验证）
 
 - USART1：`PA9` 是 TX，`PA10` 是 RX，115200 8N1。
 - 外接 3.3V TTL USB-UART：转接板 RX ← STM32 PA9(TX)，转接板 TX → STM32 PA10(RX)，GND ↔ GND。
-- 本 kit 的 ST-Link V2 只有 SWD，没有虚拟串口；本机当前没有给 STM32 外接 USB-UART（COM7 的 CP210x 接的是 ESP32），所以 STM32 的 `monitor` 未实测，详见 §8。
+- 本机用 **CH340**（`USB VID:PID=1A86:7523`）接在 PA9/PA10，枚举为 **COM9**；`detect` 中显示为 `USB-SERIAL CH340 (COM9)`。ST-Link V2 本身没有 VCP，所以串口看 COM9。
+- 同一根 CH340 也可用于 UART bootloader 烧录：需要 **BOOT0=1**（系统 bootloader）且 PA9/PA10 接好，然后用 `-Env f103-serial -Port COM9`（见 §6.1、§8）。当前 F103 就是这种状态（BOOT0 高），app 通过 `stm32flash -g` 启动。
 
 ## 3. 工具自检
 
@@ -75,9 +77,9 @@ mcu-terminal\
 
 正常应看到：
 
-- Python、PlatformIO 为 OK；pyOCD 为 OK（via `tools\pyocd_shim.py`）；示例 stm32/esp32 存在。
-- 调试探针列表中有 `STM32 STLink`，唯一 ID `37FF71064E57343676BF1443`。
-- 串口会列出 ESP32 的 COM7（CP210x）并跳过蓝牙 COM3–COM6；STM32 自身没有 USB-UART 属正常（ST-Link 无 VCP）。
+- Python、PlatformIO 为 OK；pyOCD 为 OK（via `tools\pyocd_shim.py`）；示例 `esp32-blink`、`stm32-blink`、`stm32f030r8-blink` 存在。
+- 收尾 `detect` 调试探针列表中有两个 `STM32 STLink`：Nucleo 的 `066CFF343339415043225136`（`NUCLEO-F030R8`）和 F103 的 `37FF71064E57343676BF1443`。
+- 串口列出 `COM8`（F030 的 ST-Link VCP）和 `COM9`（F103 的 CH340 USB-UART），跳过蓝牙 COM3–COM6；**收尾快照中 ESP32 的 COM7 未枚举**（此前验证时在 COM7，接回后会出现）。F103 的 ST-Link 没有 VCP，串口看 CH340 的 COM9。
 
 手工检查：
 
@@ -91,10 +93,14 @@ python tools\pyocd_shim.py --version
 - `python tools\pyocd_shim.py list` 实测输出：
 
 ```text
-  #   Probe/Board    Unique ID                  Target
---------------------------------------------------------
-  0   STM32 STLink   37FF71064E57343676BF1443   n/a
+  #   Probe/Board     Unique ID                  Target
+------------------------------------------------------------------
+  0   STM32 STLink    066CFF343339415043225136   ✖︎ stm32f030r8tx
+      NUCLEO-F030R8
+  1   STM32 STLink    37FF71064E57343676BF1443   n/a
 ```
+
+（F030 的 ✖ 表示 pyOCD 没有内置 F030 目标包，不影响 OpenOCD 烧录；F103 的 `n/a` 同样不影响 OpenOCD/ST-Link 路径。）
 
 > 沙箱/只读环境提示：本工作区里 `~\.platformio` 不可写，直接用 `python -m platformio` 会报
 > `PermissionError: ... 'C:\Users\Administrator\.platformio\platforms.lock'`。
@@ -103,9 +109,12 @@ python tools\pyocd_shim.py --version
 
 ## 4. 示例工程
 
-`examples\stm32-blink\platformio.ini`（已实测可用）：
+`examples\stm32-blink\platformio.ini`（两个 env 均已实测可用）：
 
 ```ini
+[platformio]
+default_envs = bluepill_f103c8
+
 [env:bluepill_f103c8]
 platform = ststm32
 board = bluepill_f103c8
@@ -113,11 +122,20 @@ framework = stm32cube
 upload_protocol = stlink
 debug_tool = stlink
 monitor_speed = 115200
+
+[env:f103-serial]
+platform = ststm32
+board = bluepill_f103c8
+framework = stm32cube
+upload_protocol = serial
+upload_speed = 115200
+monitor_speed = 115200
 ```
 
-- `env` 名：**`bluepill_f103c8`**；`framework = stm32cube`；`upload_protocol = stlink`。PlatformIO 实际调用自带的 OpenOCD 0.12.0（`interface/stlink.cfg` + `transport select swd` + `target/stm32f1x.cfg` + `reset_config none`），不是 pyOCD。
-- `src\main.c`：`HAL_Init()` 后开启 GPIOC 时钟，把 **PC13** 配成推挽输出；上电先写高（LED 灭），主循环每 **500 ms** 翻转一次。时钟用复位默认的 HSI 8 MHz，`HAL_Delay()` 依赖 SysTick 中断（示例实现了 `SysTick_Handler` 调 `HAL_IncTick()`）。
-- **PC13 是按常见 Blue Pill 接法选的**（低电平点亮）。由于板型未最终确认，不能保证实物 LED 一定接在 PC13；见 §6 的说明。若你的板 LED 在别的引脚，改 `LED_GPIO_PORT` / `LED_PIN` 即可。
+- 默认 env **`bluepill_f103c8`**：`upload_protocol = stlink`。PlatformIO 实际调用自带的 OpenOCD 0.12.0（`interface/stlink.cfg` + `transport select swd` + `target/stm32f1x.cfg` + `reset_config none`），不是 pyOCD。
+- 可选 env **`f103-serial`**：`upload_protocol = serial`，PlatformIO 调 `stm32flash` 走 UART bootloader。要求 **BOOT0=1**（复位进系统 bootloader）且 CH340 接 PA9/PA10；用 `-Env f103-serial -Port COM9` 指定。烧录后 `stm32flash -g` 会直接跳到应用。
+- `src\main.c`：先设置 `SCB->VTOR = FLASH_BASE`（UART bootloader GO 启动的关键，见 §8），再 `HAL_Init()`；开启 GPIOC 时钟，把 **PC13** 配成推挽输出；初始化 **USART1**（PA9 复用推挽 TX / PA10 输入 RX，115200 8N1），打印启动 banner，然后每 **500 ms** 翻转 LED 并打印 `LED ON` / `LED OFF`（PC13 低电平点亮，代码按引脚状态打印）。时钟用复位默认的 HSI 8 MHz，`HAL_Delay()` 依赖 SysTick 中断（示例实现了 `SysTick_Handler` 调 `HAL_IncTick()`）。
+- **PC13 是按常见 Blue Pill 接法选的**（低电平点亮）。由于板型未最终确认，不能保证实物 LED 一定接在 PC13；见 §6 的说明。若你的板 LED 在别的引脚，改 `LED_GPIO_PORT` / `LED_PIN` 即可。外部 LED 是串口输出的独立证据：`LED ON/OFF` 对应 GPIO 引脚翻转。
 
 ## 5. 构建
 
@@ -136,15 +154,16 @@ python -m platformio run -d examples\stm32-blink
 ```text
 Processing bluepill_f103c8 (platform: ststm32; board: bluepill_f103c8; framework: stm32cube)
 ...
-RAM:   [          ]   0.2% (used 44 bytes from 20480 bytes)
-Flash: [          ]   1.8% (used 1192 bytes from 65536 bytes)
+RAM:   [          ]   0.6% (used 116 bytes from 20480 bytes)
+Flash: [          ]   3.3% (used 2156 bytes from 65536 bytes)
 Building .pio\build\bluepill_f103c8\firmware.bin
-========================= [SUCCESS] Took 4.17 seconds =========================
+========================= [SUCCESS] Took 1.22 seconds =========================
 ```
 
-- 产物：`examples\stm32-blink\.pio\build\bluepill_f103c8\firmware.elf` / `firmware.bin`（bin 1468 字节）。
-- 时间：清空 `.pio` 后首次编译 PlatformIO 计时 **4.17 s**（不含进程启动；PowerShell 内测墙钟约 4.9 s）；增量构建约 **1.04 s**（墙钟约 3.6 s）。机器负载不同会有波动。
-- 本示例只用到 HAL 的 RCC/GPIO/Cortex 等，链接器 `--gc-sections` 后代码约 1.2KB；Flash 预算按板级定义的 64KB 计算。
+- 产物：`examples\stm32-blink\.pio\build\bluepill_f103c8\firmware.elf` / `firmware.bin`（当前 bin **2432 字节**）。
+- 时间：当前 UART 版本的增量构建 PlatformIO 计时 **1.22 s**（见 `docs/evidence/stm32f103-build-uart.log`）；早期仅 blink 版本清空 `.pio` 后首次编译 4.17 s，增量约 1.0 s。机器负载不同会有波动。
+- 本示例用到 HAL 的 RCC/GPIO/UART/Cortex 等，链接器 `--gc-sections` 后约 2.1KB；Flash 预算按板级定义的 64KB 计算。早期仅 blink 版本为 Flash 1192 B / RAM 44 B。
+- 构建 UART bootloader 环境可执行 `.\mcu.cmd build -Target stm32 -Env f103-serial`（或直接用 `flash -Env f103-serial` 顺带构建）。`default_envs = bluepill_f103c8` 保证不带 `-Env` 时只构建默认 env。
 - `.\mcu.cmd clean -Target stm32` 只删除 `.pio` 构建产物，**不会擦芯片**；清完需要重新 build + flash。
 
 ## 6. 烧录、复位与运行证明
@@ -178,9 +197,35 @@ Warn : Adding extra erase range, 0x080005bc .. 0x080007ff
 - 等价原始命令：`python -m platformio run -d examples\stm32-blink -t upload`。
 - 用 `.\mcu.cmd flash -Target stm32 -Method openocd -Firmware <file.elf|.bin>` 可以烧指定镜像；`-Firmware` 对 STM32 默认走 OpenOCD（见 §7、§9）。
 
+### 6.1.1 UART bootloader（本轮串口验证实际路径）
+
+当前 F103 的 `BOOT0` 为高（系统 bootloader 模式），CH340 在 PA9/PA10（COM9）；此路径**不需要 ST-Link**（收尾时 ST-Link 也接着，但没有参与本次烧录）：
+
+```powershell
+.\mcu.cmd flash -Target stm32 -Env f103-serial -Port COM9
+```
+
+实测输出（节选，完整见 [`docs/evidence/stm32f103-serial-flash.log`](evidence/stm32f103-serial-flash.log)）：
+
+```text
+Processing f103-serial (platform: ststm32; board: bluepill_f103c8; framework: stm32cube)
+...
+Wrote address 0x08000980 (100.00%) Done.
+
+Starting execution at address 0x08000000... done.
+
+========================= [SUCCESS] Took 2.31 seconds =========================
+```
+
+- PlatformIO 的 `serial` 上传调用 `stm32flash`（`-g 0x08000000 -b 115200 -w firmware.bin COM9`），只按需擦写页，没有 mass/chip erase，也没有写 option bytes。
+- 烧完 `-g` 会直接跳到应用，串口立刻打印 `LED ON/OFF`，所以 `monitor` 可用。**BOOT0 仍为高时，按复位/重新上电会再次进入系统 bootloader**；要让板子正常上电自启动，请把 BOOT0 切回 0 再复位（或重新用 ST-Link 烧录）。
+- **关键点（VTOR）**：F103 从系统 bootloader 启动时，`0x00000000` 映射/异常向量表仍在系统存储区；GO 跳到应用后不会自动切回应用 Flash 的向量表。应用若在 `HAL_Init()` 里开启 SysTick 却没有设置 VTOR，第一次中断就会按旧表跳回 bootloader，表现为“只打印一次启动 banner/没有后续 LED 行，`stm32flash` 却仍能连上”。`examples\stm32-blink\src\main.c` 已在 `HAL_Init()` 前执行 `SCB->VTOR = FLASH_BASE`；这是本轮串口验证能连续输出 LED 行的关键修正。
+- 你的板如果 `BOOT0=0`，用默认 ST-Link 路径 `.\mcu.cmd flash -Target stm32` 即可；本轮收尾 ST-Link 已重新识别，但这条路径是用早期 blink 固件验证的，没有用新 UART 固件重测。
+
 ### 6.2 复位
 
-- 正常烧录流程最后会自动 `** Resetting Target **`，新固件直接运行。
+- ST-Link 正常烧录流程最后会自动 `** Resetting Target **`，新固件直接运行（`BOOT0=0`）。
+- UART bootloader 路线：`stm32flash -g` 启动应用；如果 `BOOT0` 仍为高，手动复位/重新上电会回到系统 bootloader（不会运行应用）。要正常上电运行，把 BOOT0 切到 0 并复位。
 - 手动复位：确认 `BOOT0=0`，按板子 NRST/复位键，或断电再上电。
 - 软件复位（不改接线、不按板子）：`python tools\pyocd_shim.py reset -t stm32f103rc`（实测退出码 0，复位后内核 Running、blink 恢复翻转）。它走 Cortex-M 的 AIRCR 复位，不依赖 NRST。
 - `pyocd` 烧录后内核可能停住（见 §7）；用上面的 `reset` 或调试会话里的 `-c "go"` 恢复。
@@ -259,25 +304,34 @@ Core 0 (None):  Running
 - `-Mcu` 只能是 `stm32f103rc`；不存在 `stm32f103c8` 这个内置目标，不要乱改。
 - `pyocd erase -c/--chip`、`--mass`、`unlock` 这些命令不要执行；本流程只用过 `erase -s 0x08000000`（单扇区）做实验。
 
-## 8. 串口 / monitor（本机未实测）
+## 8. 串口 / monitor（已实测：COM9）
 
 现状：
 
-- ST-Link V2 适配器**没有虚拟串口**；当前 `python -m platformio device list` 里的 COM7（CP210x）接的是 ESP32，STM32 没有外接 USB-UART。`mcu.cmd detect` 会跳过蓝牙口并显示 COM7。
-- `examples\stm32-blink` 只闪灯，**不初始化 USART1、不打印**，所以即使接了串口也不会有输出。
-- 因此 `monitor` 和 `printf` 重定向**没有在这台机器上验证**；下面是接线与用法，按需自行接入。
+- ST-Link V2 本身**没有虚拟串口**；本机给 F103 外接了一个 **CH340** USB-UART（`1A86:7523`），接在 **PA9(TX)/PA10(RX)**，枚举为 **COM9**。`mcu.cmd detect` 会显示 `USB-SERIAL CH340 (COM9)`。
+- 另外：F030 的板载 ST-Link VCP 是 COM8、ESP32 的 CP210x 此前是 COM7；这次收尾 `detect` 中 COM7 未枚举（ESP32 可能被拔掉/换口）。
+- `examples\stm32-blink` 现在初始化了 USART1（115200 8N1）：启动时打印一次 `STM32F103 blink: LED on PC13, USART1 PA9/PA10 115200 8N1`，之后每 500 ms 打印 `LED ON` / `LED OFF`（PC13 低电平点亮，按引脚状态打印）。
+- 已验证：交互式 `monitor -Target stm32 -Port COM9 -Baud 115200` 连续输出 `LED ON`/`LED OFF`；pyserial 抓取保存为 [`docs/evidence/stm32f103-serial.log`](evidence/stm32f103-serial.log)（9 行 LED 输出，无 banner，因为打开端口较晚）。
+- **本轮 F103 用 UART bootloader 烧录/启动**（`BOOT0` 高），所以 app 由 `stm32flash -g` 启动；打开 monitor 时 banner 已经打印过去，只看到 LED 行。要看到完整 banner，可在 `BOOT0=0` 时用 ST-Link 烧录并复位后，先打开 monitor 再复位（或先把 app 改成周期性打印 banner）。
 
-接好 USB-UART 后：
+接线与参数：
+
+- 外部 3.3V TTL USB-UART：转接板 RX ← STM32 PA9(TX)，转接板 TX → STM32 PA10(RX)，GND ↔ GND；不要用 RS-232 DB9 电平。
+- 串口参数：**115200 8N1**；COM 号以 `detect` 为准（本机为 COM9）。
+- 命令：
 
 ```powershell
-.\mcu.cmd monitor -Target stm32 -Port COMx -Baud 115200
+# 使用 UART bootloader 烧录（BOOT0=1 时；CH340 在 PA9/PA10）
+.\mcu.cmd flash   -Target stm32 -Env f103-serial -Port COM9
+
+# 串口 monitor（需要交互式 PowerShell 窗口；Ctrl+C 退出）
+.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
 ```
 
-- `COMx` 换成 `detect` 里看到的 USB-UART 口；`Ctrl+C` 退出。
-- 要让示例打印，需要自己加 USART1 初始化（开启 USART1/GPIOA 时钟，PA9 复用推挽输出、PA10 输入，`HAL_UART_Init` 115200 8N1，用 `HAL_UART_Transmit` 发送），或自行实现 `_write`/`fputc` 做 `printf` 重定向。示例没有包含这些代码，这里也不声称已验证。
-- 先打开 monitor 再按复位，能看到完整输出。
-- 串口参数：115200 8N1，3.3V TTL 电平；TX/RX 交叉、GND 共地；不要用 RS-232 DB9 电平。
-- 如果 `-Port` 指向蓝牙口，`monitor` 打不开或没有数据；用 `detect` 里的 USB-UART 口。
+- `monitor` 需要交互式 stdin；管道/后台运行会被 PlatformIO 拒绝（`requires an interactive terminal on stdin`）。用普通 PowerShell 窗口运行，或直接读 COM9。
+- 串口烧录与 VTOR 的细节见 §6.1.1；如果打开 `-Port` 指向蓝牙口，会打不开或没有数据，用 `detect` 里的 USB-UART 口。
+- `printf` 重定向**未做**：示例直接用 `HAL_UART_Transmit` 发字符串；需要 `printf` 时自己实现 `_write`/`fputc` 或改用 `HAL_UART_Transmit`，并自行验证。
+- 本轮没有用串口 bootloader 做整片备份恢复；恢复仍用 ST-Link + OpenOCD（§9）。
 
 ## 9. 备份与恢复
 
@@ -300,6 +354,8 @@ Get-FileHash backups\stm32-original.bin -Algorithm SHA256
 ```
 
 ### 9.2 恢复
+
+UART bootloader/CH340 只用于本轮串口验证，**不参与整片恢复**；恢复仍走 ST-Link + OpenOCD（本轮收尾 ST-Link 已在 `detect` 中重新出现，但未重跑恢复）。
 
 **推荐（kit CLI）**：STM32 的 `-Firmware` 默认走 OpenOCD（`-Method openocd`），按正确页大小擦写并校验：
 
@@ -331,7 +387,7 @@ Info : flash size = 64 KiB
 ** Resetting Target **
 ```
 
-校验：恢复后用 pyOCD 回读 64KB，SHA256 与备份**完全一致**（`9CA0BBC9…3650`）。验证完又把 `examples\stm32-blink` 烧了回去；所以**当前芯片是 blink 固件，不是这个 Keil 演示**。
+校验：恢复后用 pyOCD 回读 64KB，SHA256 与备份**完全一致**（`9CA0BBC9…3650`）。验证完又把 `examples\stm32-blink` 烧了回去；当前芯片运行的是本轮带 USART1 输出的 blink，不是这个 Keil 演示。
 
 - **不要**用 `.\mcu.cmd flash -Target stm32 -Method pyocd -Firmware <64KB.bin>` 恢复：实测会失败并留下写坏的扇区（见 §7）。
 - 恢复演示固件后板子会运行 Keil 的 USB MSD 演示；想回到 blink，再执行一次 `.\mcu.cmd flash -Target stm32`。
@@ -340,7 +396,7 @@ Info : flash size = 64 KiB
 
 - 不要 mass erase / chip erase；不要把 option bytes、读保护（RDP）当排错手段。只有在明确要清空整片且已备份时才考虑擦除。
 - 本流程结束时只读检查：`0x1FFFF800` = `0xFFFF5AA5`（RDP=`0xA5`，未开读保护）、`0x1FFFF804`–`0x1FFFF80C` = `0xFFFFFFFF`。没有写过它们。
-- `BOOT0=0` 才从主 Flash 启动；`BOOT0=1` 是系统 bootloader，不是“正常运行”模式。
+- `BOOT0=0` 才从主 Flash 启动；`BOOT0=1` 是系统 bootloader，不是“正常运行”模式。本轮串口验证用 BOOT0=1 的 UART bootloader 烧录/GO 启动，验证后请切回 0 才能正常上电运行。
 - 覆盖前先备份；本 kit 的备份在 `backups\`。`clean` 只删构建产物，不擦芯片。
 - 不要用 `pip install` 去改全局 prettytable/pyOCD 版本解决兼容问题；用 shim。本次操作没有修改全局 Python 包。
 
@@ -360,7 +416,10 @@ Info : flash size = 64 KiB
 | OpenOCD `Warn : Adding extra erase range` | 1KB 页对齐的正常提示；看 `Verified OK` / `SUCCESS`。 |
 | PowerShell 里一堆红色 `NativeCommandError` 但最后 `SUCCESS` | OpenOCD/pyOCD 把进度写到 stderr，PowerShell 5 把它显示成错误；看退出码和 `** Verified OK **` / `[SUCCESS]`。 |
 | LED 不亮但 ODR 在翻转 | 板型/LED 引脚未确认；PC13 是常见 Blue Pill 接法，不保证实物如此。核对原理图、LED 有效电平；换引脚改 `LED_PIN`。 |
-| `monitor` 打不开 / 没有 COM | ST-Link V2 无 VCP；本机当前 USB-UART（COM7）接的是 ESP32，STM32 需要外接 3.3V USB-UART 接 PA9/PA10，见 §8。 |
+| `monitor` 打不开 / 没有 COM / 没有数据 | ST-Link V2 无 VCP；F103 需外接 3.3V USB-UART 接 PA9/PA10（本机 CH340 = COM9，F030 VCP = COM8）；先用 `detect` 确认端口，并确认 app 正在运行（BOOT0 高时复位会回 bootloader）。见 §8。 |
+| UART bootloader 烧录报 `Failed to init device, timeout` 或 `Failed to resend init to device` | 板子不在系统 bootloader（BOOT0=0 或 app 在运行）、串口被 monitor/其他程序占用，或电源/接触不稳。先把 BOOT0 置 1 并复位，关掉 monitor，再执行 `flash -Target stm32 -Env f103-serial -Port COM9`；必要时重插 CH340/换 USB 口。 |
+| UART bootloader 烧完只看到启动 banner/没有后续输出，但 `stm32flash` 还能连上 | UART bootloader 的 GO 未还原 VTOR；SysTick 一开就跳回 bootloader。应用需在 `HAL_Init()`/开中断前 `SCB->VTOR = FLASH_BASE`（示例已修，见 §6.1.1、§8）。 |
+| UART bootloader 烧录后复位不运行 | BOOT0 仍为高，复位会进系统 bootloader；`stm32flash -g`（PlatformIO flash 自动）只会立即启动一次。正常上电运行需 BOOT0=0。 |
 | `-Port` 指向蓝牙口 | 选 `detect` 中的 USB-UART 口，不要用蓝牙 COM3–COM6。 |
 | 改板上电后不运行 | 检查 `BOOT0=0`、是否真的烧录成功（§6）、是否 `-Method pyocd` 跳过了写入（§7）。 |
 
@@ -370,8 +429,12 @@ Info : flash size = 64 KiB
 # 在 mcu-terminal 根目录
 .\mcu.cmd doctor
 .\mcu.cmd build -Target stm32
+# 路线 A：ST-Link（BOOT0=0）
 .\mcu.cmd flash -Target stm32
-# 证明在跑：多采几次 GPIOC->ODR 的 bit13，应看到 0x2000 / 0x0000 交替
+# 路线 B：UART bootloader（BOOT0=1、CH340 在 PA9/PA10；本轮验证）
+.\mcu.cmd flash   -Target stm32 -Env f103-serial -Port COM9
+.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
+# 证明在跑（ST-Link 路线）：多采几次 GPIOC->ODR 的 bit13，应看到 0x2000 / 0x0000 交替
 python tools\pyocd_shim.py commander -t stm32f103rc -M attach -c "go" `
   -c "sleep 600" -c "read32 0x4001100C" -c "sleep 600" -c "read32 0x4001100C" `
   -c "sleep 600" -c "read32 0x4001100C" -c "sleep 600" -c "read32 0x4001100C"
@@ -384,7 +447,8 @@ python tools\pyocd_shim.py commander -t stm32f103rc -M attach -c "go" `
 | kit 命令 | 实际执行 |
 |---|---|
 | `build -Target stm32` | `python -m platformio run -d examples\stm32-blink` |
-| `flash -Target stm32` | `python -m platformio run -d examples\stm32-blink -t upload`（`upload_protocol=stlink` → OpenOCD） |
+| `flash -Target stm32` | `python -m platformio run -d examples\stm32-blink -t upload`（`upload_protocol=stlink` → OpenOCD；需要 ST-Link） |
+| `flash -Target stm32 -Env f103-serial -Port COM9` | `python -m platformio run -d examples\stm32-blink -e f103-serial -t upload --upload-port COM9`（`upload_protocol=serial` → `stm32flash`；需要 BOOT0=1 + CH340） |
 | `flash -Target stm32 -Method pyocd` | `python tools\pyocd_shim.py flash -W -t stm32f103rc <firmware.elf>`（小 ELF 备用；CLI 烧完会尝试 reset 让内核继续跑） |
 | `flash -Target stm32 -Firmware <file>` | 默认 `-Method openocd`：`openocd ... -c "program <file> [addr] verify reset exit"`；`.bin` 默认 `0x08000000` |
 | `monitor -Target stm32 -Port COMx` | `python -m platformio device monitor -d examples\stm32-blink -b 115200 -p COMx` |

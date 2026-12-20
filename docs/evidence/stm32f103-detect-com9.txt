@@ -1,0 +1,15 @@
+﻿==> Serial ports (USB/UART)
+  COM8     STMicroelectronics STLink Virtual COM Port (COM8)
+           ST-Link/ST device.
+  COM9     USB-SERIAL CH340 (COM9)
+           CH340/CH341 USB-UART bridge: common on ESP32 and STM32 boards. Choose the target explicitly.
+  Skipped Bluetooth/virtual ports: COM5, COM4, COM6, COM3
+
+==> Debug probes (pyOCD)
+  #   Probe/Board     Unique ID                  Target           
+  ------------------------------------------------------------------
+    0   STM32 STLink    066CFF343339415043225136   ✖︎ stm32f030r8tx  
+        NUCLEO-F030R8                                               
+    1   STM32 STLink    37FF71064E57343676BF1443   n/a
+
+NOTE: ESP32 flash needs a serial port (-Port COMx); STM32 flash uses the ST-Link probe and needs no port.

@@ -8,11 +8,11 @@
 
 | 板子 | 现状 | 烧录通道 | 串口 | 备注 |
 |---|---|---|---|---|
-| STM32F103（64KB 中容量板；board 定义 `bluepill_f103c8`，实物以丝印和芯片读数 0x1FFFF7E0 为准） | 已接独立 ST-Link V2，可实机烧录 | ST-Link / SWD：`flash -Target stm32`（无需 `-Port`） | ST-Link V2（此适配器无虚拟串口），需外接 3.3V USB-UART | 示例工程 `examples\stm32-blink`；示例用 PC13（低电平点亮，按常见接法选脚；板型未最终确认，以 [stm32.md](stm32.md) 为准），每 500ms 翻转；默认 PlatformIO 上传已实测通过 |
+| STM32F103（64KB 中容量板；board 定义 `bluepill_f103c8`，实物以丝印和芯片读数 0x1FFFF7E0 为准） | 已接独立 ST-Link V2 和 CH340 USB-UART（COM9）；当前用 UART bootloader 烧录/启动，BOOT0 高 | ST-Link / SWD：`flash -Target stm32`（BOOT0=0，无需 `-Port`）；UART bootloader：`flash -Target stm32 -Env f103-serial -Port COM9`（BOOT0=1，本轮验证） | CH340 USB-UART **COM9**（USART1 PA9/PA10，115200 8N1）；ST-Link V2 无 VCP | 示例工程 `examples\stm32-blink`（PC13 低电平点亮 + USART1 输出；板型未最终确认，以 [stm32.md](stm32.md) 为准）；串口 monitor 已验证；ST-Link 路径需 BOOT0=0 才能复位后自运行 |
 | STM32F030R8（NUCLEO-F030R8，Cortex-M0，64KB Flash / 8KB RAM） | 已接板载 ST-Link V2-1，可实机烧录；VCP = COM8 | ST-Link / SWD：`flash -Target stm32 -Project examples\stm32f030r8-blink`（自动选探针，无需 `-Port`） | 板载 ST-Link VCP（本机 COM8，USART2 PA2/PA3，115200 8N1） | 示例工程 `examples\stm32f030r8-blink`；LED = PA5（高电平亮）；构建/烧录/串口/monitor 均已实机验证（见 [stm32f030.md](stm32f030.md)）；多 ST-Link 时用自定义 upload 自动选 Nucleo 探针 |
-| ESP32（ESP32-D0WD-V3，4MB Flash） | 已接 USB-UART（COM7，CP210x `10C4:EA60`），可实机烧录 | USB-UART：`flash -Target esp32 -Port COM7` | 同一个 USB-UART 口（COM7） | 示例工程 `examples\esp32-blink` 含 `esp32dev`（ESP-IDF，默认）与 `esp32dev-arduino`（Arduino，首次需联网下载框架）两个 env；ESP-IDF env 的构建/PlatformIO 上传/esptool 合并镜像直刷/串口/monitor 均已实机验证（构建在普通 PowerShell + ASCII 副本 `C:\mcu\esp32-blink` 完成）；Arduino env 尚未验证。见 [esp32.md](esp32.md) 与 [evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md) |
+| ESP32（ESP32-D0WD-V3，4MB Flash） | 已接 USB-UART（此前 COM7，CP210x `10C4:EA60`；2026-12-21 收尾 `detect` 中未枚举，接回后以 `detect` 为准），可实机烧录 | USB-UART：`flash -Target esp32 -Port COM7` | 同一个 USB-UART 口（COM7） | 示例工程 `examples\esp32-blink` 含 `esp32dev`（ESP-IDF，默认）与 `esp32dev-arduino`（Arduino，首次需联网下载框架）两个 env；ESP-IDF env 的构建/PlatformIO 上传/esptool 合并镜像直刷/串口/monitor 均已实机验证（构建在普通 PowerShell + ASCII 副本 `C:\mcu\esp32-blink` 完成）；Arduino env 尚未验证。见 [esp32.md](esp32.md) 与 [evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md) |
 
-当前 `detect` 会看到两个 ST-Link（Nucleo 的 `NUCLEO-F030R8` 探针 + F103 的独立 ST-Link V2）、ESP32 的 COM7（CP210x）、F030 的 ST-Link VCP COM8，以及蓝牙串口 COM3–COM6（蓝牙口会被跳过）。换机器/重新插拔后 COM 号和探针顺序可能变化，以 `detect` 为准；ESP32 的 CPU 是 ESP32-D0WD-V3 rev3.1，MAC `f4:2d:c9:71:3b:68`；F030 探针唯一 ID `066CFF343339415043225136`。
+2026-12-21 收尾时 `detect` 看到两个 ST-Link（Nucleo 的 `NUCLEO-F030R8` 探针 + F103 的独立 ST-Link V2）、F030 的 ST-Link VCP **COM8**、F103 的 CH340 USB-UART **COM9**，以及蓝牙串口 COM3–COM6（蓝牙口会被跳过）；**ESP32 的 COM7 在该收尾快照中未枚举**（此前验证时在 COM7，接回后以 `detect` 为准）。换机器/重新插拔后 COM 号和探针顺序可能变化，以 `detect` 为准；ESP32 的 CPU 是 ESP32-D0WD-V3 rev3.1，MAC `f4:2d:c9:71:3b:68`；F030 探针唯一 ID `066CFF343339415043225136`。
 
 ## 先记住这些命令
 
@@ -21,8 +21,11 @@
 ```powershell
 .\mcu.cmd detect                         # serial ports + debug probes
 .\mcu.cmd doctor                         # Python / PlatformIO / esptool / pyOCD / OpenOCD / examples
-.\mcu.cmd build  -Target stm32           # build examples\stm32-blink (F103)
-.\mcu.cmd flash  -Target stm32           # flash F103 via ST-Link; no -Port needed
+.\mcu.cmd build  -Target stm32           # build examples\stm32-blink (F103，含 USART1)
+.\mcu.cmd flash  -Target stm32           # F103 via ST-Link (BOOT0=0; no -Port needed)
+# F103 UART bootloader（BOOT0=1、CH340 COM9；本轮串口验证路径）
+.\mcu.cmd flash   -Target stm32 -Env f103-serial -Port COM9
+.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
 # NUCLEO-F030R8（板载 ST-Link + VCP COM8；自动选 Nucleo 探针）
 .\mcu.cmd build   -Target stm32 -Project examples\stm32f030r8-blink
 .\mcu.cmd flash   -Target stm32 -Project examples\stm32f030r8-blink
@@ -32,7 +35,7 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 .\mcu.cmd build   -Target esp32 -Project C:\mcu\esp32-blink
 .\mcu.cmd flash   -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink
 .\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
-.\mcu.cmd monitor -Target stm32 -Port COMx -Baud 115200   # F103 需外接 USB-UART
+# F103 也可以直接看 CH340 串口（不需要 monitor 也可用 pyserial 读 COM9）
 .\mcu.cmd clean  -Target stm32           # remove build output only; does not erase the chip
 ```
 
@@ -44,7 +47,7 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 - 常用可选项：`-Project <dir>` 换成自己的工程；`-Env <env>` 指定 PlatformIO env（不指定时用 `platformio.ini` 的默认 env；例如 ESP32 用 `-Env esp32dev-arduino` 切到 Arduino 环境）；`-Baud <n>` 只影响 monitor（默认 115200）；`-Firmware <file>`、`-Address <hex>`、`-Mcu <target>` 属于直刷/预编译镜像路线，正常学习用默认值即可。
 - `-Method`：ESP32 支持 `pio|esptool`，STM32 支持 `pio|openocd|pyocd`。默认：编译出来的工程用 `pio`；STM32 给 `-Firmware` 时默认 `openocd`；ESP32 给 `-Firmware` 时默认 `esptool`。
 - `-AllowSandbox`（可选）：只用于在 DSH 沙箱里强行尝试 ESP-IDF 构建；默认 `mcu.ps1` 会在沙箱里直接拦截并报错，避免卡在 `Reading CMake configuration...`。它不是让 ESP-IDF 在沙箱里可用的修复，见 troubleshooting §11。
-- 默认工程：`examples\stm32-blink`（F103，env `bluepill_f103c8`，STM32Cube HAL）；`examples\stm32f030r8-blink`（NUCLEO-F030R8，env `nucleo_f030r8`，STM32Cube HAL + USART2 VCP）；`examples\esp32-blink`（`esp32dev` ESP-IDF 和 `esp32dev-arduino` Arduino 两个 env，默认 env 见 `platformio.ini`，用 `-Env` 指定）。
+- 默认工程：`examples\stm32-blink`（F103，默认 env `bluepill_f103c8`，STM32Cube HAL + USART1；另提供 `f103-serial` env 走 UART bootloader）；`examples\stm32f030r8-blink`（NUCLEO-F030R8，env `nucleo_f030r8`，STM32Cube HAL + USART2 VCP）；`examples\esp32-blink`（`esp32dev` ESP-IDF 和 `esp32dev-arduino` Arduino 两个 env，默认 env 见 `platformio.ini`，用 `-Env` 指定）。
 - STM32F103 的烧录/整片还原走默认 `flash -Target stm32`（PlatformIO + OpenOCD + ST-Link）或 `-Method openocd`（PlatformIO 自带的 OpenOCD，直接烧 `.elf/.bin/.hex`，支持整片还原）。`-Method pyocd` 只适合读寄存器/取证据或小镜像备用：它对这块 64KB 中容量板的擦写不完全可靠，不要用它做整片还原或 chip/mass erase。STM32F030R8 用 `-Project examples\stm32f030r8-blink` 的默认 `flash`（自定义 upload 自动选探针），它的 `-Method openocd`/`pyocd` 未适配。例如还原 F103 原始 64KB 备份（备份 `.bin` 仅本地保留，不随公开仓库发布）：
 
 ```powershell
@@ -59,7 +62,7 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 |---|---|---|---|
 | 0 | 环境与第一性原理 | 工具链、下载口、启动模式、电气安全 | 先做 |
 | 1 | Blink | 改代码 → build → flash → 观察 | STM32F103、STM32F030R8、ESP32 均已实机验证（ESP32 用 ASCII 副本；F030 自动选探针） |
-| 2 | UART | printf、波特率、monitor | ESP32（COM7）与 F030（COM8，板载 VCP）已实测；F103 需外接 USB-UART（未测） |
+| 2 | UART | printf、波特率、monitor | ESP32（COM7）、F030（COM8，板载 VCP）、F103（COM9，CH340）均已实测 |
 | 3 | GPIO 输入 | 上拉/下拉、消抖、事件 | 三块板（F030 资源最少，注意引脚复用） |
 | 4 | 定时器 / PWM | 硬件时基、非阻塞、占空比 | 三块板 |
 | 5 | ADC | 模拟量、分辨率、量程 | 三块板 |
@@ -75,10 +78,10 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **目标**：能逐环确认"写代码 → 编译 → 下载 → 运行 → 观察"这条链路；分清下载口、调试口和串口。
 
 **练习**
-1. 在 kit 根目录执行 `detect` 和 `doctor`，确认两个 ST-Link、ESP32 的 USB-UART（本机 COM7，CP210x）、F030 的板载 ST-Link VCP（本机 COM8）与工具链正常。若 `detect` 看不到 USB-UART，先按 [troubleshooting.md](troubleshooting.md) §1 装 CP2102/CH340 驱动；本机两个 ST-Link、COM7、COM8 均已识别，不用动驱动。`doctor` 若报缺工具，在普通终端装：`python -m pip install -U platformio` / `python -m pip install -U esptool` / `python -m pip install pyocd` / `python -m pip install pyserial`（本机已齐，无需重装）。
-2. 打开 `examples\stm32-blink\platformio.ini`、`examples\stm32f030r8-blink\platformio.ini` 和 `examples\esp32-blink\platformio.ini`，确认板型、框架、下载方式；浏览 `src` 里的入口函数。
-3. 认清物理接口：STM32F103 用独立 ST-Link 的 SWDIO / SWCLK / GND（3.3V 是否接取决于板子供电）；NUCLEO-F030R8 的板载 ST-Link 已把 SWD 和 VCP 串口接好，只需一根 USB 线；ESP32 也用 USB 线。F103/F030 的 BOOT0 跳线保持 0（从主 flash 启动）；ESP32 正常启动时 GPIO0 为高，下载时要拉低。
-4. 守住安全线：不要做 mass erase / chip erase、不要写 option bytes 或读出保护（RDP）；覆盖前先备份。本机已把 F103 和 F030 的原始 64KB flash 备份在 `backups\`（`*.bin` 仅本地保留，不随公开仓库发布；哈希见 [backups/README.md](../backups/README.md)）。F103 还原用 `flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin`（默认走 OpenOCD，全镜像安全）；F030 还原用 [backups/README.md](../backups/README.md) §2 的显式探针 OpenOCD。`clean` 只删 `.pio` 构建产物，不等于擦芯片。
+1. 在 kit 根目录执行 `detect` 和 `doctor`，确认两个 ST-Link（Nucleo + F103，收尾时均在）、F030 的板载 ST-Link VCP（本机 COM8）、F103 的 CH340 USB-UART（本机 COM9）与工具链正常；ESP32 的 CP210x（此前 COM7）在收尾快照中未枚举，接回后按 `detect` 显示的端口使用。若 `detect` 看不到 USB-UART，先按 [troubleshooting.md](troubleshooting.md) §1 装 CP2102/CH340 驱动。`doctor` 若报缺工具，在普通终端装：`python -m pip install -U platformio` / `python -m pip install -U esptool` / `python -m pip install pyocd` / `python -m pip install pyserial`（本机已齐，无需重装）。
+2. 打开 `examples\stm32-blink\platformio.ini`、`examples\stm32f030r8-blink\platformio.ini` 和 `examples\esp32-blink\platformio.ini`，确认板型、框架、下载方式；浏览 `src` 里的入口函数。F103 的 `platformio.ini` 现在有默认 `bluepill_f103c8`（ST-Link）和 `f103-serial`（UART bootloader）两个 env。
+3. 认清物理接口：STM32F103 除了独立 ST-Link 的 SWDIO / SWCLK / GND，还接了 CH340 的 TX/RX 到 PA9/PA10（COM9）；本轮 F103 用 UART bootloader 烧录/启动，**当前 BOOT0 为高**（系统 bootloader）。要正常上电运行，F103/F030 的 BOOT0 跳线都应保持 0（从主 flash 启动）；ESP32 正常启动时 GPIO0 为高，下载时要拉低。NUCLEO-F030R8 的板载 ST-Link 已把 SWD 和 VCP 串口接好，只需一根 USB 线；ESP32 也用 USB 线。
+4. 守住安全线：不要做 mass erase / chip erase、不要写 option bytes 或读出保护（RDP）；覆盖前先备份。本机已把 F103 和 F030 的原始 64KB flash 备份在 `backups\`（`*.bin` 仅本地保留，不随公开仓库发布；哈希见 [backups/README.md](../backups/README.md)）。F103 还原用 `flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin`（走 OpenOCD，需要 ST-Link，全镜像安全；UART bootloader 不用于整片恢复）；F030 还原用 [backups/README.md](../backups/README.md) §2 的显式探针 OpenOCD。`clean` 只删 `.pio` 构建产物，不等于擦芯片。
 
 **关键命令**
 
@@ -88,7 +91,7 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 python -m platformio --version
 ```
 
-**完成标准**：`doctor` 输出 `Result: core tools are ready.`；你能说出 STM32F103（独立 ST-Link/SWD）、NUCLEO-F030R8（板载 ST-Link/SWD + 板载 VCP COM8）和 ESP32（COM7/USB-UART）各走哪条下载通道、串口用哪个口、各自的 LED 在哪个引脚；知道 ESP32 的 ESP-IDF 构建需要普通 PowerShell + ASCII 工程路径，F030 烧录要自动选择 Nucleo 的探针。
+**完成标准**：`doctor` 输出 `Result: core tools are ready.`；你能说出 STM32F103（独立 ST-Link/SWD，或 UART bootloader + CH340 COM9）、NUCLEO-F030R8（板载 ST-Link/SWD + 板载 VCP COM8）和 ESP32（USB-UART，此前 COM7，接回后以 `detect` 为准）各走哪条下载通道、串口用哪个口、各自的 LED 在哪个引脚；知道 F103 当前 BOOT0 为高、正常上电运行需切回 0；知道 ESP32 的 ESP-IDF 构建需要普通 PowerShell + ASCII 工程路径，F030 烧录要自动选择 Nucleo 的探针。
 
 **第一性原理（后面每阶段都会用到）**
 
@@ -105,7 +108,7 @@ python -m platformio --version
 **目标**：跑通最小闭环，确认板载 LED 的引脚和有效电平。
 
 **练习**
-- STM32F103：把 `examples\stm32-blink\src\main.c` 里的 `HAL_Delay(500)` 改成 `100` 或 `1000`，重新 build + flash，观察 PC13 LED 的节奏变化（低电平点亮）。PC13 是按常见接法选的，实物 LED 若不在 PC13，用 SWD 的 `GPIOC->ODR` 读数验证（见 [stm32.md](stm32.md) §6）。
+- STM32F103：把 `examples\stm32-blink\src\main.c` 里的 `HAL_Delay(500)` 改成 `100` 或 `1000`，重新 build + flash，观察 PC13 LED 的节奏变化（低电平点亮）；同时可以看 COM9 的 `LED ON/OFF` 节奏（示例已加 USART1，见阶段 2）。当前 BOOT0 高时用 `flash -Target stm32 -Env f103-serial -Port COM9`；切回 BOOT0=0 并接 ST-Link 时用默认 `flash -Target stm32`。PC13 是按常见接法选的，实物 LED 若不在 PC13，用 SWD 的 `GPIOC->ODR` 读数验证（见 [stm32.md](stm32.md) §6）。
 - STM32F030R8（NUCLEO-F030R8）：把 `examples\stm32f030r8-blink\src\main.c` 的 `HAL_Delay(500)` 改成 `100` 或 `1000`，重新 build + flash；LED 是 PA5（LD2，高电平亮），同时 USART2 会在 COM8 打印 `LED ON/LED OFF`，即使不看 LED 也能从串口判断节奏。两个 ST-Link 同时连接时，F030 示例的 `upload_command` 会自动选到 Nucleo 探针（见 [stm32f030.md](stm32f030.md)）。
 - ESP32：已实机验证（COM7 / ESP32-D0WD-V3）。在**普通 PowerShell 窗口**里，先把示例复制到纯 ASCII 路径（本 kit 路径含中文，ESP-IDF 直接用会触发 `UnicodeDecodeError`），再加 `-Project C:\mcu\esp32-blink` 构建/烧录/monitor：默认 env `esp32dev`（ESP-IDF；工具链已装，离线可构建）；`-Env esp32dev-arduino` 切 Arduino（框架未装、未验证，首次构建需联网下载约 1GB）。`mcu.ps1` 对非 ASCII 的 ESP-IDF 路径会快速报错并打印复制命令；DSH 沙箱里仍会拦截 ESP-IDF 构建（`-AllowSandbox` 只能强行尝试，仍会卡住）。示例用 GPIO2 驱动板载 LED（多数 DevKit 高电平点亮；实物 LED 引脚/极性请以板子为准），每 500ms 打印 `LED ON` / `LED OFF`。实测：全新构建 141 s，PlatformIO 上传与 esptool 合并镜像直刷均成功，串口与交互式 monitor 输出正常；记录见 [evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)。
 
@@ -114,7 +117,11 @@ python -m platformio --version
 ```powershell
 # STM32F103（kit 根目录）
 .\mcu.cmd build -Target stm32
+# ST-Link 路线（BOOT0=0）
 .\mcu.cmd flash -Target stm32
+# UART bootloader 路线（当前 F103：BOOT0=1、CH340 COM9）
+.\mcu.cmd flash   -Target stm32 -Env f103-serial -Port COM9
+.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
 
 # STM32F030R8 / NUCLEO-F030R8（自动选 Nucleo 探针；板载 VCP = COM8）
 .\mcu.cmd build   -Target stm32 -Project examples\stm32f030r8-blink
@@ -128,7 +135,7 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 .\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
 ```
 
-**完成标准**：STM32F103 的 PC13 LED 按新间隔闪烁（或 SWD 读到 ODR 在翻转）；STM32F030R8 的 PA5 LED 按新间隔闪烁，且 COM8 串口出现 `LED ON/OFF`（本机已验证，实物 LED 以板子为准）；ESP32 用上述 ASCII 副本构建成功、烧录后串口出现启动 banner 与 `LED ON/LED OFF`（本机已验证；实物 LED 以板子为准）；没有烧录报错。若烧录成功但 LED 不亮，先核对引脚和有效电平，再看 troubleshooting 的"烧录/校验失败"。
+**完成标准**：STM32F103 的 PC13 LED 按新间隔闪烁（或 SWD 读到 ODR 在翻转），COM9 上能看到对应节奏的 `LED ON/OFF`（本机已验证）；STM32F030R8 的 PA5 LED 按新间隔闪烁，且 COM8 串口出现 `LED ON/OFF`（本机已验证，实物 LED 以板子为准）；ESP32 用上述 ASCII 副本构建成功、烧录后串口出现启动 banner 与 `LED ON/LED OFF`（此前已验证；实物 LED 以板子为准）；没有烧录报错。若烧录成功但 LED 不亮，先核对引脚和有效电平，再看 troubleshooting 的"烧录/校验失败"。
 
 ---
 
@@ -139,24 +146,24 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **练习**
 - ESP32 示例代码已经在 115200 打印 `LED ON` / `LED OFF`，**已接板实测**：`monitor` 打开即复位，能看到完整 ESP-IDF 启动日志和 LED ON/OFF；接着把打印改成启动 banner + 每秒计数。
 - STM32F030R8 示例已经用 **USART2（PA2 TX / PA3 RX）** 输出，板载 ST-Link VCP 就是 COM8；**已实测** `monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink` 能看到 `STM32F030R8 blink...` 和 LED ON/OFF。接着把打印改成启动 banner + 每秒计数，或加按键计数。
-- STM32F103 示例只闪灯、不打印；要加串口输出（STM32Cube HAL）需自己初始化 USART1（PA9 TX / PA10 RX，115200 8N1），用 `HAL_UART_Transmit` 发字符串（示例没有做 `printf` 重定向，需要的话自己接 `_write` 或改用 `HAL_UART_Transmit`）。ESP32 用当前框架的串口 API（Arduino 是 `Serial.begin(115200)` / `Serial.println()`，ESP-IDF 是 `printf` / `ESP_LOGI`）。
-- 串口硬件：STM32F103 必须外接 3.3V USB-UART（转接板 RX ← STM32 PA9(TX)，转接板 TX → STM32 PA10(RX)，GND ↔ GND；不要用 RS-232 电平）；**NUCLEO-F030R8 和 ESP32 的板载 USB-UART 直连即可**（本机分别是 COM8 和 COM7）。
-- 打开 monitor 后按一下板子的复位键（STM32 的 NRST/复位；ESP32 的 EN/RST），看完整启动输出；F030 也可以用 OpenOCD 的 `reset run` 或板载复位键。
+- STM32F103 示例已经初始化 **USART1（PA9 TX / PA10 RX，115200 8N1）** 并打印启动 banner + `LED ON/LED OFF`，**已实测**：`monitor -Target stm32 -Port COM9 -Baud 115200` 连续输出 LED 行。示例用 `HAL_UART_Transmit` 发字符串，没有做 `printf` 重定向（需要的话自己接 `_write` 或改用 `HAL_UART_Transmit`）。当前 F103 用 UART bootloader/BOOT0 高，app 由 `stm32flash -g` 启动；banner 只在 app 启动瞬间打印，打开 monitor 较晚会只看到 LED 行。
+- 串口硬件：STM32F103 必须外接 3.3V USB-UART（转接板 RX ← STM32 PA9(TX)，转接板 TX → STM32 PA10(RX)，GND ↔ GND；不要用 RS-232 电平）；本机用 CH340，端口 **COM9**。**NUCLEO-F030R8 的板载 VCP 是 COM8**；ESP32 的 CP210x 此前是 COM7（收尾快照未枚举，以 `detect` 为准）。
+- 打开 monitor 后按一下板子的复位键（STM32 的 NRST/复位；ESP32 的 EN/RST），看完整启动输出；F030 也可以用 OpenOCD 的 `reset run` 或板载复位键。**F103 当前 BOOT0 高时按复位会回 UART bootloader**，不会运行 app；UART bootloader 下打开 monitor 通常只能看到 LED 行（banner 在 `stm32flash -g` 启动 app 时已打印）。要看完整启动输出，请把 BOOT0 切到 0，用 ST-Link 烧录，并在 app 启动前打开 monitor（或先打开 monitor 再按复位）。
 
 **关键命令**
 
 ```powershell
 # F030（板载 VCP = COM8）
 .\mcu.cmd monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
-# F103（需外接 USB-UART，COMx 换成实际端口）
-.\mcu.cmd monitor -Target stm32 -Port COMx -Baud 115200
+# F103（外部 CH340，本机 COM9）
+.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
 # ESP32
 .\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
 ```
 
-`-Port` 换成 `detect` 里看到的 USB-UART 口（ESP32 是 COM7、F030 是 COM8）；F103 不接外置串口时，monitor 会提示需要 `-Port`。monitor 需要**交互式终端**（普通 PowerShell 窗口），后台/管道 stdin 会被 PlatformIO 拒绝；按 `Ctrl+C` 退出。后续阶段 STM32 的命令默认用 `examples\stm32-blink`（F103）；换 F030 就加 `-Project examples\stm32f030r8-blink` 并把 monitor 的端口换成 COM8；ESP32 同样加 `-Project C:\mcu\esp32-blink`（且用普通 PowerShell），不再重复提醒。
+`-Port` 换成 `detect` 里看到的 USB-UART 口（本机：ESP32 此前 COM7、F030 是 COM8、F103 是 COM9）；F103 不接外置串口时，monitor 会提示需要 `-Port`。monitor 需要**交互式终端**（普通 PowerShell 窗口），后台/管道 stdin 会被 PlatformIO 拒绝；按 `Ctrl+C` 退出。后续阶段 STM32 的命令默认用 `examples\stm32-blink`（F103）；换 F030 就加 `-Project examples\stm32f030r8-blink` 并把 monitor 的端口换成 COM8；ESP32 同样加 `-Project C:\mcu\esp32-blink`（且用普通 PowerShell），不再重复提醒。
 
-**完成标准**：每次复位都能看到 `boot` 和每秒一行的计数，无乱码；`Ctrl+C` 退出后端口立即释放，紧接着重新 flash 不报占用。
+**完成标准**：每次复位都能看到 `boot` 和每秒一行的计数，无乱码；`Ctrl+C` 退出后端口立即释放，紧接着重新 flash 不报占用。F103 当前 BOOT0 高，用 UART bootloader 的 `flash`/`stm32flash -g` 启动；要“复位即运行”，先把 BOOT0 切回 0（并接 ST-Link 烧录）。
 
 ---
 

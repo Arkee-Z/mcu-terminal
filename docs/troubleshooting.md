@@ -13,11 +13,12 @@
 
 - 系统：Windows PowerShell 5.1；`Get-ExecutionPolicy -List` 全部 `Undefined`（默认 Restricted），`.\mcu.ps1` 会被拦，`.\mcu.cmd` 正常。
 - 工具：Python 3.15.2（`C:\Python315\python.exe`）、PlatformIO Core 6.2.0、esptool 5.7.0、pyOCD 0.47.0 + prettytable 3.19.0、OpenOCD（PlatformIO 自带的 tool-openocd）。
-- 探针（本机同时连着两个）：① 独立 ST-Link V2（`0483:3748`，唯一 ID `37FF71064E57343676BF1443`，无 VCP）→ STM32F103；② 板载 ST-Link V2-1（`0483:374B`，唯一 ID `066CFF343339415043225136`，VCP COM8）→ NUCLEO-F030R8。`pyocd list` 会把 Nucleo 标为 `NUCLEO-F030R8`。F103 默认 PlatformIO 上传与 OpenOCD 还原均已实测；pyOCD 仅限读/小镜像，见 [3](#3-pyocd-报-invalid-value-for-hrules)。F030 的烧录用示例自定义 upload 自动选择探针（见 [15](#15-多个-st-link--f030-烧录用错探针)）。
-- 串口：ESP32 已接在 **COM7**（Silicon Labs CP210x，`USB VID:PID=10C4:EA60`）；NUCLEO-F030R8 的板载 ST-Link VCP 是 **COM8**（`USB VID:PID=0483:374B`，STM32 USART2）；COM3–COM6 是蓝牙虚拟串口（`BTHENUM`），`detect` 会跳过。
+- 探针（2026-12-21 收尾时两个）：① 独立 ST-Link V2（`0483:3748`，唯一 ID `37FF71064E57343676BF1443`，无 VCP）→ STM32F103；② 板载 ST-Link V2-1（`0483:374B`，唯一 ID `066CFF343339415043225136`，VCP COM8）→ NUCLEO-F030R8。`pyocd list` 会把 Nucleo 标为 `NUCLEO-F030R8`。F103 默认 PlatformIO 上传与 OpenOCD 还原此前已实测；**本轮 F103 串口验证走 CH340 UART bootloader**（`-Env f103-serial -Port COM9`，BOOT0 高），ST-Link 收尾重新识别但未用新 UART 固件重测；pyOCD 仅限读/小镜像，见 [3](#3-pyocd-报-invalid-value-for-hrules)。F030 的烧录用示例自定义 upload 自动选择探针（见 [15](#15-多个-st-link--f030-烧录用错探针)）。
+- 串口（2026-12-21 收尾）：F030 的板载 ST-Link VCP 是 **COM8**（`USB VID:PID=0483:374B`，STM32 USART2）；F103 的 **CH340** USB-UART 是 **COM9**（`USB VID:PID=1A86:7523`，USART1 PA9/PA10）；ESP32 的 CP210x 此前在 **COM7**（`USB VID:PID=10C4:EA60`），收尾快照中未枚举（可能被拔掉/换口）；COM3–COM6 是蓝牙虚拟串口（`BTHENUM`），`detect` 会跳过。
+- STM32F103：**已完成串口 monitor 实机验证**（外部 CH340 → COM9；示例加入 USART1 115200 8N1 + `SCB->VTOR` 修正；`flash -Target stm32 -Env f103-serial -Port COM9` 走 UART bootloader 2.31 s 成功；`monitor -Target stm32 -Port COM9` 输出 `LED ON/LED OFF`）。当前 `BOOT0` 高，正常上电运行需切回 0；细节见 [stm32.md](stm32.md) §8 与 [16](#16-stm32f103-uart-bootloader-烧录与-vtor)。
 - ESP32：**已在普通 PowerShell + ASCII 构建副本 `C:\mcu\esp32-blink` 中完成实机验证**（ESP-IDF 构建 141 s、PlatformIO 上传、esptool 合并镜像直刷、串口输出、交互式 monitor；硬件 ESP32-D0WD-V3，MAC `f4:2d:c9:71:3b:68`）。DSH 沙箱里 ESP-IDF 的 CMake/Ninja 仍会卡在 `Reading CMake configuration...`，所以 ESP32 构建要在普通 PowerShell 中做；Arduino env 仍未安装框架、未验证。详见 [esp32.md](esp32.md) 和 [evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)。
 - STM32F030R8：**已完成实机验证**（`examples\stm32f030r8-blink`：构建首次 195.43 s 含安装 CubeF0、增量 0.97 s、烧录 `Verified OK`、COM8 串口输出 banner + LED ON/OFF、交互式 monitor；原始 64KB 备份写回后回读 SHA256 一致）。细节见 [stm32f030.md](stm32f030.md) 与 [evidence/](evidence/README.md)。
-- 这套环境正常时：`detect` 显示 `COM7`（CP210x）+ `COM8`（ST-Link VCP）+ `Skipped Bluetooth/virtual ports: COM3...` + 两个 `STM32 STLink`；`doctor` 结尾是 `Result: core tools are ready.`。
+- 这套环境收尾时：`detect` 显示 `COM8`（F030 ST-Link VCP）+ `COM9`（F103 CH340）+ `Skipped Bluetooth/virtual ports: COM3...` + 两个 `STM32 STLink`；`doctor` 结尾是 `Result: core tools are ready.`。ESP32 接回后应再出现 `COM7`（CP210x）。
 - 在受限沙箱里（本机 `C:\Users\Administrator\.platformio` 不可写）运行 `build/flash/monitor` 时，`mcu.ps1` 会自动启用 `tools\pio_sandbox`：可写缓存放到 kit 本地 `.pio-state\`，复用 `~/.platformio` 的 core/venv/平台/包，并打印一条 `NOTE: PlatformIO core directory (~/.platformio) is not writable here (sandbox)...`；这是预期回退，不是错误（见 [11](#11-沙箱--pip-临时目录--权限错误)）。ESP-IDF 构建在沙箱里会被 CLI 拦截（见 [11](#11-沙箱--pip-临时目录--权限错误)）。
 
 ## 症状索引
@@ -36,9 +37,10 @@
 | `pio` 不是内部或外部命令、`python -m platformio` 的关系 | [10](#10-python--m-platformio-vs-pio) |
 | pip/临时目录/沙箱权限错误 | [11](#11-沙箱--pip-临时目录--权限错误) |
 | 中文、空格路径或 OneDrive 导致工具失败 | [12](#12-中文--空格路径与-onedrive) |
-| STM32 烧录正常但没有串口/没有打印（F103 需外接 USB-UART；F030 用板载 COM8） | [13](#13-stm32-monitor-没有串口--烧录正常但看不到打印) |
+| STM32 烧录正常但没有串口/没有打印（F103 用 CH340 COM9；F030 用板载 COM8；ESP32 用 COM7） | [13](#13-stm32-monitor-没有串口--烧录正常但看不到打印) |
 | `mcu.ps1` 被执行策略拦截、参数报错 | [14](#14-mcups1-被执行策略拦截--命令参数错误) |
 | 多个 ST-Link、F030 烧录用错探针、`Failed to read memory at 0x40015808` | [15](#15-多个-st-link--f030-烧录用错探针) |
+| F103 UART bootloader 烧录失败 / 烧完只有启动 banner / 复位不运行 | [16](#16-stm32f103-uart-bootloader-烧录与-vtor) |
 | pyOCD commander 写文件路径被反斜杠吃掉 | [附](#附pyocd-commander-的文件路径陷阱) |
 
 ---
@@ -48,7 +50,7 @@
 **症状**：`detect` 输出 `No USB/UART serial ports found.`；`python -m platformio device list` 只有蓝牙口；设备管理器里板子带黄色感叹号；`-Port COMx` 报 `could not open port`。
 
 **原因**
-- 板子没插、USB 线是纯充电线，或当前没接（本机 ESP32 已接在 COM7；换机器/线缆时可能重新枚举成别的 COM）。
+- 板子没插、USB 线是纯充电线，或当前没接（本机 ESP32 此前在 COM7；2026-12-21 收尾快照中未枚举，接回或换机器/线缆时可能重新枚举成别的 COM；F103 的 CH340 是 COM9、F030 VCP 是 COM8）。
 - USB-UART 桥驱动没装：CP2102 用 Silicon Labs CP210x VCP，CH340/CH341 用 WCH 驱动。
 - 有些 ESP32 板是原生 USB（ESP32-C3/S3 等），不是 CP2102/CH340，驱动和端口行为不同。
 - pyserial 缺失时 `detect` 会提示 `No serial ports reported (pyserial may be missing)`。
@@ -457,21 +459,21 @@ $PWD.Path
 **症状**：STM32 能烧录、程序在跑，但 `monitor -Target stm32 -Port COMx` 没有可用的 COM；或串口没有打印。
 
 **原因（分板）**
-- **STM32F103**：独立 ST-Link V2 没有虚拟串口（VCP），只有 SWD；示例只闪灯不打印。要打印需外接 USB-UART 并自己加 USART1 输出；本机没有给 F103 接 USB-UART，所以 F103 的串口/monitor 未实测。
+- **STM32F103**：独立 ST-Link V2 没有虚拟串口（VCP），只有 SWD；串口必须走外部 USB-UART。本机已接 **CH340 → COM9**，示例现在已初始化 USART1（PA9/PA10，115200 8N1）并打印 banner + `LED ON/LED OFF`。如果没输出：确认用了 `-Port COM9`、app 确实在运行（当前 BOOT0 高，复位会回 bootloader；用 UART bootloader 烧录后由 `stm32flash -g` 启动），或检查是否漏了 `SCB->VTOR` 修正（见 [16](#16-stm32f103-uart-bootloader-烧录与-vtor)）。
 - **NUCLEO-F030R8**：板载 ST-Link VCP 已经连到 USART2；示例 **已经** 打印，使用 `monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink`（本机已实测）。如果提示没有 COM 或没输出，检查 COM8 是否存在、是否被占用、是否用错 `-Project`。
 
 **修复（F103 外接串口）**
 1. 接 3.3V USB-UART：转接板 RX ← STM32 PA9（USART1 TX），转接板 TX → STM32 PA10（USART1 RX），GND ↔ GND。转接板选 3.3V TTL 电平，不要用 RS-232 的 DB9 口。
 2. 板子已由 USB/ST-Link 供电时，不要再把转接板的 3.3V 并到板子 3.3V；只保留一边供电，避免电源互灌。
-3. 固件里初始化并发送 USART1（115200 8N1），monitor 波特率与之一致。
-4. 接好后 `.\mcu.cmd detect` 应多出一个 USB-UART 口，再用它做 `-Port`。接线以 [stm32.md](stm32.md) 为准。
+3. 示例已初始化并发送 USART1（115200 8N1）；monitor 波特率用 115200。`COM9` 是本机 CH340，你的机器以 `detect` 为准。
+4. 本机已验证：`.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200` 输出连续 `LED ON/LED OFF`；启动 banner 只在 app 开始运行时打印一次，打开 monitor 较晚会只看到 LED 行。当前 UART bootloader/BOOT0 高的情况下，按复位会回 bootloader，不会重跑 app；要完整 banner 需 BOOT0=0 + ST-Link 正常复位。
 5. 只想确认程序是否在跑而不接串口：用 SWD 读 `GPIOC->ODR`（`0x4001100C`）的 bit13 是否每 500ms 翻转。加 `-c "go"` 确保内核在跑，读两次对比：
 
 ```powershell
 python tools\pyocd_shim.py commander -t stm32f103rc -M attach -c "go" -c "sleep 600" -c "read32 0x4001100C" -c "sleep 600" -c "read32 0x4001100C" -c "sleep 600" -c "read32 0x4001100C" -c "sleep 600" -c "read32 0x4001100C"
 ```
 
-统一显式传 `-M attach`，先 `-c "go"`；`sleep` 单位是毫秒。只读两次可能碰巧相同（500ms 翻转下同值窗口存在），至少读 4 次（推荐 6–7 次），看到 `0x2000` / `0x0000` 交替即可。LED 低电平点亮：bit13 为 0 表示亮，`0x2000` 表示灭。若 `status` 显示 Halted（例如之前 `-Method pyocd` 烧录跳过写入后留下），先 `-c "go"` 或 `python tools\pyocd_shim.py reset -t stm32f103rc` 恢复运行；`-Method pyocd` 烧录后也先确认 Running 再采样。若仍读到固定值，确认板上跑的是 blink 固件（重新 flash 或按复位）。本机 STM32F103 没有外接 USB-UART，所以 F103 的 UART 输出/monitor 未实测；F030 的板载 VCP 串口、ESP32 的串口均已实测。
+统一显式传 `-M attach`，先 `-c "go"`；`sleep` 单位是毫秒。只读两次可能碰巧相同（500ms 翻转下同值窗口存在），至少读 4 次（推荐 6–7 次），看到 `0x2000` / `0x0000` 交替即可。LED 低电平点亮：bit13 为 0 表示亮，`0x2000` 表示灭。若 `status` 显示 Halted（例如之前 `-Method pyocd` 烧录跳过写入后留下），先 `-c "go"` 或 `python tools\pyocd_shim.py reset -t stm32f103rc` 恢复运行；`-Method pyocd` 烧录后也先确认 Running 再采样。若仍读到固定值，确认板上跑的是 blink 固件（重新 flash 或按复位）。本机已将 F103 的 CH340 串口（COM9）和 monitor 实测通过；F030 的板载 VCP（COM8）、ESP32 的串口（此前 COM7）也已实测。
 - F030 直接看串口（不需要外接 USB-UART）：
 
 ```powershell
@@ -483,7 +485,7 @@ python tools\pyocd_shim.py commander -t stm32f103rc -M attach -c "go" -c "sleep 
 ```powershell
 .\mcu.cmd detect
 .\mcu.cmd monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
-.\mcu.cmd monitor -Target stm32 -Port COMx -Baud 115200   # F103 + 外接 USB-UART
+.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200   # F103 CH340（本机）
 ```
 
 ---
@@ -555,7 +557,7 @@ $sc  = "$env:USERPROFILE\.platformio\packages\tool-openocd\openocd\scripts"
 ```
 
    （上面的相对路径按实际 shell 目录调整；更推荐用 `mcu.cmd flash`。）
-4. **F103**：本机默认 `mcu.cmd flash -Target stm32` 复测成功（当前 OpenOCD 默认选到 F103 的 ST-Link），F030 接入后没有影响 F103。若换 USB 口后 F103 也选错探针，最稳的是先拔掉另一个 ST-Link；或在手工 OpenOCD 命令里用 `-c "adapter serial 37FF71064E57343676BF1443"`（`interface/stlink.cfg` + `target/stm32f1x.cfg` + `reset_config none`），不要用 F030 的 `board/st_nucleo_f0.cfg`。
+4. **F103**：此前（双探针、F103 BOOT0=0 时）默认 `mcu.cmd flash -Target stm32` 复测成功（OpenOCD 默认选到 F103 的 ST-Link），F030 接入后没有影响 F103；本轮 F103 改用 UART bootloader，未重测 ST-Link 默认烧录。若换 USB 口后 F103 也选错探针，最稳的是先拔掉另一个 ST-Link；或在手工 OpenOCD 命令里用 `-c "adapter serial 37FF71064E57343676BF1443"`（`interface/stlink.cfg` + `target/stm32f1x.cfg` + `reset_config none`），不要用 F030 的 `board/st_nucleo_f0.cfg`。
 5. **不要**用 `-Method pyocd` 烧 F030（pyOCD 没有内置 F030 目标；`pyocd list` 里 `stm32f030r8tx` 带 ✖），也不要用 `-Method openocd`（CLI 直刷分支按 F103 的 `target/stm32f1x.cfg` 硬编码）。
 6. 确认芯片/探针对应关系：
 
@@ -565,6 +567,43 @@ python tools\pyocd_shim.py list
 ```
 
    本机正常时两条 ST-Link：`066CFF343339415043225136` 对应 `NUCLEO-F030R8`（target `stm32f030r8tx`，✖ = pyOCD 没有该目标 pack，不影响 OpenOCD），`37FF71064E57343676BF1443` 对应 F103（target `n/a`）。
+
+---
+
+## 16. STM32F103 UART bootloader 烧录与 VTOR
+
+**症状**
+- `.\mcu.cmd flash -Target stm32 -Env f103-serial -Port COM9` 报 `Failed to init device, timeout`、`Failed to resend init to device` 或初始化失败。
+- UART bootloader 报告写出成功并 `Starting execution...`，但 `monitor` 只看到启动 banner/没有持续的 `LED ON/LED OFF`，LED 也不按 500ms 翻转；此时 `stm32flash` 往往还能连上。
+- 烧录后按复位/重新上电，app 不运行（回到系统 bootloader）。
+
+**原因**
+- UART bootloader 路线需要：复位时 **BOOT0=1**（系统 bootloader），CH340 的 TX/RX 接 F103 的 **PA9/PA10**，且串口没有被 monitor 占用。`stm32flash` 不能把 BOOT0=0 的板子拉进 bootloader，也不会自动复位进 bootloader。
+- **VTOR/向量表**：F103 从系统 bootloader 启动时，`0x00000000` 映射/异常向量表仍在系统存储区；GO 跳到应用后不会自动切回应用 Flash。应用调用 `HAL_Init()` 打开 SysTick 后，第一次中断会按旧向量表跳回 bootloader，因此表现为“应用没有持续运行、bootloader 仍响应”。这和串口波特率、接线无关。
+- `BOOT0=1` 时 `stm32flash -g`（PlatformIO 的 serial flash 自动执行）会立即启动一次应用；按复位/断电会再次进入 bootloader，这是启动模式，不是烧录失败。
+
+**修复**
+1. 确认 `BOOT0=1`、CH340 接 PA9/PA10、`COM9` 没被占用；关掉 monitor 后执行：
+
+```powershell
+.\mcu.cmd flash -Target stm32 -Env f103-serial -Port COM9
+.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
+```
+
+   实测 `flash` 输出 `Wrote ... 0x08000980 (100.00%) Done.`、`Starting execution at address 0x08000000... done.`、`f103-serial SUCCESS`（2.31 s），随后 monitor 输出连续 `LED ON/OFF`。
+2. 应用在 `HAL_Init()`/开中断**之前**设置向量表（当前 `examples\stm32-blink\src\main.c` 已包含）：
+
+```c
+SCB->VTOR = FLASH_BASE;
+__DSB();
+__ISB();
+HAL_Init();
+```
+
+   ST-Link 正常复位启动时该设置同样安全（FLASH_BASE = `0x08000000`）。
+3. 若仍没有输出，先用最小 direct-register UART 程序（不调用 HAL）确认 CH340/PA9/PA10 和 bootloader 的 GO 能工作，再逐步加 `HAL_Init`/SysTick；本轮就是这样定位到 VTOR/SysTick 问题。也检查 `-Port` 是否指向 CH340（COM9），以及 monitor 是否打开过晚（banner 只打印一次）。
+4. 想让 F103 **上电直接运行**：把 BOOT0 切回 0 再复位；或者接 ST-Link 用默认 `.\mcu.cmd flash -Target stm32`。UART bootloader 路线不用于整片备份恢复，恢复仍用 ST-Link + OpenOCD，见 [stm32.md](stm32.md) §9。
+5. 证据：[`stm32f103-serial-flash.log`](evidence/stm32f103-serial-flash.log)、[`stm32f103-serial.log`](evidence/stm32f103-serial.log)、[`stm32f103-build-uart.log`](evidence/stm32f103-build-uart.log)、[`stm32f103-detect-com9.txt`](evidence/stm32f103-detect-com9.txt)。
 
 ---
 

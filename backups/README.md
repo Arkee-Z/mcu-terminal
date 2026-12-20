@@ -43,6 +43,8 @@
 等价的手工 OpenOCD 命令见 [docs/stm32.md](../docs/stm32.md) 的“备份与恢复”一节。
 **不要**用 `-Method pyocd -Firmware <64KB .bin>` 恢复：pyOCD 内置的 `stm32f103rc` 目标按 256KB/2KB 页建模，实测会把 64KB 备份写坏（见文档）。
 
+> 恢复只走 ST-Link + OpenOCD；UART bootloader/CH340 不用于整片恢复。当前 F103 为串口验证处于 BOOT0 高（下载模式）；写回原固件后要把 BOOT0 切回 0 并复位/重新上电，恢复的 Keil 演示才会运行（本轮未重跑恢复）。
+
 ## 2. STM32F030R8（NUCLEO-F030R8，板载 ST-Link V2-1）
 
 | 项目 | 值 |

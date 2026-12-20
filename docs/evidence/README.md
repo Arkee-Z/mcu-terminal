@@ -2,7 +2,7 @@
 
 这里保存本次纯终端路线验证的关键终端输出副本，便于对照 [../stm32f030.md](../stm32f030.md)、[../stm32.md](../stm32.md)、[../esp32.md](../esp32.md) 和 [../troubleshooting.md](../troubleshooting.md)。会话临时目录 `.tmp-work\`（原始日志、探针草稿与 PlatformIO 临时副本）不属于 kit 交付物；本目录保存精选证据副本。原始文件里的中文路径在 `cmd` 重定向日志中可能显示为 GBK 乱码，属显示问题，不影响工具结果。
 
-## STM32F103（真实硬件，独立 ST-Link V2）
+## STM32F103（真实硬件，独立 ST-Link V2；早期验证）
 
 | 文件 | 内容 |
 |---|---|
@@ -14,7 +14,20 @@
 | `stm32-swd-evidence.log` | stm32 队友 7 次 @600ms 的 `GPIOC->ODR` bit13 采样（0x2000/0x0000 交替）、`GPIOC_CRH=0x44244444`、IDCODE、Flash 容量、option bytes 只读检查 |
 | `stm32-odr-samples.log` | Lead 收尾复测：重新烧回 blink 后 `status = Running`，6 次 @600ms 采样交替（含 `go`） |
 
-结论：STM32F103 的构建、烧录、运行证明、原始固件备份和整片恢复均已实机验证。收尾时芯片上是 `examples\stm32-blink` 的 blink（PC13 每 500ms 翻转），内核 Running；原始 Keil 演示固件只在 `backups\` 中（`.bin` 仅本地，不随公开仓库发布）。
+结论：STM32F103 的构建、ST-Link 烧录、SWD 运行证明、原始固件备份和整片恢复均已实机验证。当时芯片上是旧版仅 blink 的 `examples\stm32-blink`（PC13 每 500ms 翻转），内核 Running；原始 Keil 演示固件只在 `backups\` 中（`.bin` 仅本地，不随公开仓库发布）。
+
+### STM32F103 串口 monitor（CH340 COM9 + UART bootloader，2026-12-21）
+
+结论：F103 的 USART1 串口输出、交互式 `monitor` 以及 UART bootloader 烧录均已实机验证。当前 F103 的 app 通过 `-Env f103-serial -Port COM9` 烧录并由 `stm32flash -g` 启动；`BOOT0` 高（下载模式），正常上电运行需切回 0。详见 [../stm32.md](../stm32.md) §8。
+
+| 文件 | 内容 |
+|---|---|
+| `stm32f103-build-uart.log` | 当前 UART 版本构建：`bluepill_f103c8`，`[SUCCESS] Took 1.22 seconds`；RAM 116/20480 B、Flash 2156/65536 B |
+| `stm32f103-serial-flash.log` | `.\mcu.cmd flash -Target stm32 -Env f103-serial -Port COM9`：PlatformIO → `stm32flash`，`Wrote ... 0x08000980 (100.00%) Done.`、`Starting execution at address 0x08000000... done.`，`f103-serial SUCCESS`（2.31 s） |
+| `stm32f103-serial.log` | COM9 115200 8N1 串口输出：连续 `LED OFF`/`LED ON`（9 行；monitor 打开较晚，只显示 LED 行）；`monitor -Target stm32 -Port COM9 -Baud 115200` 交互式也验证通过 |
+| `stm32f103-detect-com9.txt` | 收尾时 `detect`：COM8（F030 VCP）、COM9（CH340）、两个 ST-Link（Nucleo + F103）；此收尾快照中 COM7（ESP32）未枚举 |
+
+关键修正：F103 示例在 `HAL_Init()` 前设置 `SCB->VTOR = FLASH_BASE`。F103 从系统 bootloader 启动时，`0x00000000`/异常向量表仍在系统存储区；GO 跳到应用后不会自动切回应用 Flash 的向量表。未修正时 `HAL_Init()` 开启 SysTick 后第一次中断就会回到 bootloader（串口没有后续 LED 行，`stm32flash` 仍能响应）。修正后 LED 行连续输出。ST-Link 正常复位启动时该设置同样安全。
 
 ## STM32F030R8（NUCLEO-F030R8，板载 ST-Link V2-1 + VCP COM8，2026-12-21）
 
@@ -68,8 +81,12 @@
 # STM32F103（沙箱内外都可；沙箱内会自动启用 .pio-state 回退）
 .\mcu.cmd doctor
 .\mcu.cmd build -Target stm32
+# ST-Link 路线（BOOT0=0；本机 F103 ST-Link 已重新识别）
 .\mcu.cmd flash -Target stm32
-# 恢复原始固件（仅当本地有备份 .bin 时；恢复完再 flash 一次可回到 blink）
+# UART bootloader 路线（BOOT0 高、CH340 在 PA9/PA10；本次验证使用）
+.\mcu.cmd flash   -Target stm32 -Env f103-serial -Port COM9
+.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
+# 恢复原始固件（仅当本地有备份 .bin 且 ST-Link 已连接时；恢复完再 flash 一次可回到 blink）
 .\mcu.cmd flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin
 
 # NUCLEO-F030R8（板载 ST-Link + VCP COM8；自动选探针）
