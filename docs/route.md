@@ -82,7 +82,7 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **目标**：能逐环确认"写代码 → 编译 → 下载 → 运行 → 观察"这条链路；分清下载口、调试口和串口。
 
 **练习**
-1. 在 kit 根目录执行 `detect` 和 `doctor`，确认当前连接的板子与工具链正常：2026-12-21 跨平台 CLI 测试时 `detect` 显示 `COM7`（ESP32）、`COM8`（F030 VCP）、两个 ST-Link（Nucleo + F103）；F103 CH340 当时未连接（此前为 `COM9`）。接回相应板子后按 `detect` 显示的端口/探针使用。若 `detect` 看不到 USB-UART，先按 [troubleshooting.md](troubleshooting.md) §1 装 CP2102/CH340 驱动。`doctor` 若报缺工具，在普通终端装：`python -m pip install -U platformio` / `python -m pip install -U esptool` / `python -m pip install pyocd` / `python -m pip install pyserial`（本机已齐，无需重装）。
+1. 在 kit 根目录执行 `detect` 和 `doctor`，确认当前连接的板子与工具链正常：2026-12-21 跨平台 CLI 测试时 `detect` 显示 `COM7`（ESP32）、`COM8`（F030 VCP）、两个 ST-Link（Nucleo + F103）；F103 CH340 当时未连接（此前为 `COM9`）。接回相应板子后按 `detect` 显示的端口/探针使用。新环境可先运行工具链安装器（`python install_toolchain.py` 或 `./install-toolchain.sh`，详见 [cross-platform.md](cross-platform.md)）；若 `detect` 看不到 USB-UART，先按 [troubleshooting.md](troubleshooting.md) §1 装 CP2102/CH340 驱动。`doctor` 若报缺工具，在普通终端装：`python -m pip install -U platformio` / `python -m pip install -U esptool` / `python -m pip install pyocd` / `python -m pip install pyserial`（本机已齐，无需重装）。
 2. 打开 `examples\stm32-blink\platformio.ini`、`examples\stm32f030r8-blink\platformio.ini` 和 `examples\esp32-blink\platformio.ini`，确认板型、框架、下载方式；浏览 `src` 里的入口函数。F103 的 `platformio.ini` 现在有默认 `bluepill_f103c8`（ST-Link）和 `f103-serial`（UART bootloader）两个 env。
 3. 认清物理接口：STM32F103 除了独立 ST-Link 的 SWDIO / SWCLK / GND，还接了 CH340 的 TX/RX 到 PA9/PA10（COM9）；本轮 F103 用 UART bootloader 烧录/启动，**当前 BOOT0 为高**（系统 bootloader）。要正常上电运行，F103/F030 的 BOOT0 跳线都应保持 0（从主 flash 启动）；ESP32 正常启动时 GPIO0 为高，下载时要拉低。NUCLEO-F030R8 的板载 ST-Link 已把 SWD 和 VCP 串口接好，只需一根 USB 线；ESP32 也用 USB 线。
 4. 守住安全线：不要做 mass erase / chip erase、不要写 option bytes 或读出保护（RDP）；覆盖前先备份。本机已把 F103 和 F030 的原始 64KB flash 备份在 `backups\`（`*.bin` 仅本地保留，不随公开仓库发布；哈希见 [backups/README.md](../backups/README.md)）。F103 还原用 `flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin`（走 OpenOCD，需要 ST-Link，全镜像安全；UART bootloader 不用于整片恢复）；F030 还原用 [backups/README.md](../backups/README.md) §2 的显式探针 OpenOCD。`clean` 只删 `.pio` 构建产物，不等于擦芯片。
@@ -90,6 +90,8 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **关键命令**
 
 ```powershell
+# 新环境（Windows/Linux/macOS 的跨平台安装器；--dry-run 可先看计划）
+python install_toolchain.py
 .\mcu.cmd detect
 .\mcu.cmd doctor
 python -m platformio --version

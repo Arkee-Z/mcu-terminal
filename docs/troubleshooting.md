@@ -7,6 +7,8 @@
 .\mcu.cmd doctor
 ```
 
+> 如果是新机器/缺工具，先运行跨平台安装器 `python install_toolchain.py`（Windows 也可 `install-toolchain.cmd`；Linux/macOS 用 `./install-toolchain.sh`），它会检查/安装 Python 包、PlatformIO 平台、框架和工具链。用法与限制见 [cross-platform.md](cross-platform.md)。
+
 下文命令都在 kit 根目录执行，`COMx` 换成 `detect` 里实际看到的 USB-UART 口。平台/接线细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；学习顺序见 [route.md](route.md)。Linux/macOS 端口名与 `mcu.py` 用法见 [cross-platform.md](cross-platform.md)。
 
 ## 本机基线（写文档时实测）

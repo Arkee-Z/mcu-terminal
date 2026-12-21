@@ -9,18 +9,52 @@
 | [`mcu.py`](../mcu.py) | 跨平台主 CLI：`doctor` / `detect` / `build` / `flash` / `monitor` / `clean` / `help` |
 | [`mcu.sh`](../mcu.sh) | Linux/macOS 薄包装：找到 `python3`（或 `python`）后执行 `mcu.py` |
 | [`tools/mcu_lib.py`](../tools/mcu_lib.py) | 共享工具：pyserial 枚举、pyOCD 输出解析、OpenOCD 定位、`platformio.ini` 环境解析、F030 探针选择 |
+| [`install_toolchain.py`](../install_toolchain.py) | 跨平台工具链安装器：Python 包 + PlatformIO 平台/框架/工具链 |
+| [`install-toolchain.sh`](../install-toolchain.sh) / [`install-toolchain.cmd`](../install-toolchain.cmd) | Linux/macOS 与 Windows 安装器薄包装 |
 | [`examples/stm32f030r8-blink/tools/flash_stm32f030.py`](../examples/stm32f030r8-blink/tools/flash_stm32f030.py) | NUCLEO-F030R8 的跨平台烧录 helper（OpenOCD + ST-Link 自动选探针） |
 
 原有 [`mcu.ps1`](../mcu.ps1)、[`mcu.cmd`](../mcu.cmd)、F030 的 [`flash-stm32f030.ps1`](../examples/stm32f030r8-blink/tools/flash-stm32f030.ps1) 以及 [`platformio.ini`](../examples/stm32f030r8-blink/platformio.ini) 均保留；Windows 上原来的命令继续可用。
 
-## 依赖
+## 一键安装工具链（推荐）
+
+先安装 Python 3.9+（Windows 用 python.org 安装器；Debian/Ubuntu 可 `sudo apt install python3 python3-pip python3-venv`；macOS 用 python.org 或 Homebrew），然后在 kit 根目录运行：
+
+```powershell
+# Windows
+python install_toolchain.py
+# 或
+install-toolchain.cmd
+```
+
+```sh
+# Linux / macOS
+./install-toolchain.sh
+# 等价：python3 install_toolchain.py
+```
+
+安装器会：
+
+1. 检查（默认只在缺失时安装）`platformio`、`pyserial`、`esptool`、`pyocd`；`--upgrade` 可强制更新。
+2. 对 `examples/esp32-blink`（`esp32dev`、`esp32dev-arduino`）、`examples/stm32-blink`（`bluepill_f103c8`、`f103-serial`）、`examples/stm32f030r8-blink`（`nucleo_f030r8`）逐个执行 `python -m platformio pkg install -d <project> -e <env>`，安装平台、框架、编译工具链和 OpenOCD/stm32flash 等。
+3. 运行 `python mcu.py doctor` 验收。
+4. 打印各系统 USB 驱动/权限提示；**不会自动安装驱动**。
+
+常用选项：
+
+- `--dry-run`：只打印命令，不安装。
+- `--skip-arduino`：跳过 ESP32 Arduino env。PlatformIO 平台还声明了 Arduino 非必需的 `toolchain-riscv32-esp`（约 933MB）；跳过它可以避免这次下载。
+- `--skip-pip` / `--skip-platforms`：只安装其中一部分。
+- `--user`：给 pip 加 `--user`；`--upgrade`：升级所有必需 Python 包；`--no-verify`：跳过 doctor。
+- 若 pip 遇到 PEP 668 或权限错误，脚本会提示改用虚拟环境或 `--user`，不会自动加 `--break-system-packages`。
+
+也可以手动安装依赖：
 
 - Python 3（Linux/macOS 用 `python3`；Windows 若只有 `python` 也可）
 - PlatformIO Core：`python -m pip install -U platformio`（或已有 `pio` 命令）
 - `pyserial`：`detect`/串口提示需要；`python -m pip install -U pyserial`
-- 可选：`esptool`（`-Method esptool` 直刷）、`pyocd`（探针列表 / pyOCD 备用）、OpenOCD（ST-Link 烧录；PlatformIO 的 `tool-openocd` 包通常随 STM32 首次构建安装，也可系统安装）
+- 可选：`esptool`（`-Method esptool` 直刷）、`pyocd`（探针列表 / pyOCD 备用）、OpenOCD（ST-Link 烧录；PlatformIO 的 `tool-openocd` 包通常随 STM32 env 安装，也可系统安装）
 
-CLI 不需要 PowerShell。
+CLI 和安装脚本不需要 PowerShell。
 
 ## 快速使用
 
@@ -143,5 +177,6 @@ Windows 上原有命令保持不变：
 - 烧录：F103 默认 ST-Link（PlatformIO）通过；F103 `-Method openocd -Firmware` 通过；F030 默认路径（Python helper 自动选到 Nucleo ST-Link `066C...`）通过，独立运行 `flash_stm32f030.py` 也通过；ESP32 Arduino env 的 PlatformIO 上传和 esptool 合并镜像直刷均通过。
 - 串口/monitor：F030（COM8）、ESP32 Arduino（COM7）通过。
 - `mcu.sh` 在 WSL（Arch Linux，Python 3.14，无 PlatformIO）验证 `help`、`doctor`、`detect` 与 F030 helper `--help`；WSL 未安装 PlatformIO，未做完整 Linux 构建/烧录。
+- 安装器：Windows 上执行 `install_toolchain.py --dry-run`、完整 `install_toolchain.py`（各 env 均 up-to-date，验收通过）和 `install-toolchain.cmd --dry-run`；WSL 上执行 `install-toolchain.sh --dry-run --skip-arduino`（因无 pip/PlatformIO，只验证了命令规划与 POSIX wrapper，未实际安装工具链）。
 
 **尚未在原生 Linux/macOS 上做完整 build/flash/monitor 验证**；跨平台路径按 POSIX 实现，Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。

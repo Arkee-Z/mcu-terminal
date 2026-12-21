@@ -6,6 +6,7 @@ GitHub：<https://github.com/Arkee-Z/mcu-terminal>（public；原始固件 `.bin
 
 - **统一入口**：Windows PowerShell 用 [`mcu.cmd`](mcu.cmd) / [`mcu.ps1`](mcu.ps1)；Windows / Linux / macOS 通用入口是 [`mcu.py`](mcu.py)（Linux/macOS 可 `./mcu.sh`），见 [跨平台 CLI 文档](docs/cross-platform.md)。原有入口和脚本全部保留。
 - **跨平台胶水**：[`mcu.py`](mcu.py) + [`mcu.sh`](mcu.sh) + [`tools/mcu_lib.py`](tools/mcu_lib.py)，以及 NUCLEO-F030R8 的跨平台烧录 helper [`flash_stm32f030.py`](examples/stm32f030r8-blink/tools/flash_stm32f030.py)（自动选 ST-Link 探针）
+- **工具链安装**：[`install_toolchain.py`](install_toolchain.py) + [`install-toolchain.sh`](install-toolchain.sh) / [`install-toolchain.cmd`](install-toolchain.cmd)（安装 Python 包、PlatformIO 平台/框架/工具链）
 - **三个示例工程**：[`examples/stm32f030r8-blink`](examples/stm32f030r8-blink/)（NUCLEO-F030R8，STM32Cube HAL，板载 VCP 串口）、[`examples/stm32-blink`](examples/stm32-blink/)（STM32F103 中容量板，STM32Cube HAL，USART1 串口输出；支持 ST-Link 和 UART bootloader 两种烧录环境）、[`examples/esp32-blink`](examples/esp32-blink/)（PlatformIO：默认 ESP-IDF env + Arduino env，两个 env 均已实机验证）
 - **路线与实操**：[`docs/route.md`](docs/route.md)（从点灯到 RTOS 的分阶段路线）、[`docs/stm32f030.md`](docs/stm32f030.md)、[`docs/stm32.md`](docs/stm32.md)、[`docs/esp32.md`](docs/esp32.md)、[`docs/troubleshooting.md`](docs/troubleshooting.md)
 
@@ -23,8 +24,47 @@ GitHub：<https://github.com/Arkee-Z/mcu-terminal>（public；原始固件 `.bin
 | STM32F103 串口 monitor | ✅ 已验证（COM9） | 外部 CH340 USB-UART（`1A86:7523`）接 F103 的 PA9/PA10 → **COM9**；示例已加入 USART1（115200 8N1）+ `SCB->VTOR` 修正；`monitor -Target stm32 -Port COM9` 实测输出 `LED ON/LED OFF`。见 [stm32.md](docs/stm32.md) §8 |
 | 多 ST-Link 探针 | ✅ F030 自动选择；F103 默认流程已复测 | 2026-12-21 跨平台 CLI 测试时本机同时连接 Nucleo 的 ST-Link V2-1 和 F103 的 ST-Link V2；F030 的跨平台 helper 与原有 `upload_command` 均能选中 Nucleo；F103 默认 PlatformIO 上传通过（顺序变化时见 [troubleshooting.md](docs/troubleshooting.md) §15）。当前 F103 的 CH340 未连接 |
 | 跨平台 CLI（`mcu.py` / `mcu.sh`） | ✅ Windows 实测；WSL 基础命令已测 | Python CLI 在 Windows 上完成 F103/F030/ESP32 构建、F030 自动选探针烧录、F103 ST-Link/OpenOCD 烧录、ESP32 Arduino 上传与 esptool 直刷、F030/ESP32 monitor；WSL 验证 `mcu.sh` 的 `help/doctor/detect`。**原生 Linux/macOS 的完整构建/烧录未测**；详见 [docs/cross-platform.md](docs/cross-platform.md) |
+| 工具链安装脚本 | ✅ Windows 完整运行；WSL dry-run 已测 | `install_toolchain.py` 检查/安装 Python 包并逐个 env 安装 PlatformIO 平台/框架/工具链；Windows 上全量运行通过（各 env 均 up-to-date，结尾 `mcu.py doctor` 通过）；WSL 只跑了 `install-toolchain.sh --dry-run`，未在 Linux 实际安装大工具链 |
 
 > 当前状态（2026-12-21 跨平台 CLI 测试）：`detect` 显示 `COM7`（ESP32，运行 Arduino env blink）、`COM8`（F030 VCP）、两个 ST-Link（Nucleo + F103）；F103 的 CH340 当前未连接。新 CLI 已实测：F103 通过 ST-Link 烧录（PlatformIO 与直接 OpenOCD）、F030 通过 Python helper 自动选中 Nucleo 并烧录（`Verified OK`）、ESP32 Arduino env 通过 PlatformIO 上传与 esptool 合并镜像直刷；F030（COM8）和 ESP32（COM7）的 monitor 已验证。原始固件备份只在本地 [`backups/`](backups/)（`*.bin` 被 `.gitignore` 排除，**不随公开仓库发布**）；需要还原时，STM32F103 执行 `.\mcu.cmd flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin`（走 OpenOCD，需要 ST-Link，不做 mass erase）；STM32F030R8 的恢复用 [backups/README.md](backups/README.md) 里的显式探针 OpenOCD 命令。**覆盖一块新板子前，请先自己备份。**
+
+## 工具链安装（新增）
+
+先确保系统有 Python 3.9+（Windows 可用 python.org 安装器；Debian/Ubuntu 可 `sudo apt install python3 python3-pip python3-venv`；macOS 可用 python.org 或 Homebrew）。然后在 kit 根目录运行：
+
+```powershell
+# Windows
+python install_toolchain.py
+# 或
+install-toolchain.cmd
+```
+
+```sh
+# Linux / macOS
+./install-toolchain.sh
+# 等价：python3 install_toolchain.py
+```
+
+脚本会：
+
+- 检查/安装 `platformio`、`pyserial`、`esptool`、`pyocd`（缺失才装；`--upgrade` 可强制更新）
+- 对每个示例 env 执行 `python -m platformio pkg install -d <project> -e <env>`，安装 PlatformIO 平台、框架、编译工具链、OpenOCD 等
+- 最后运行 `python mcu.py doctor` 做验收
+- 打印各系统的串口/USB 驱动提示（**不会自动安装驱动**）
+
+常用选项：
+
+| 选项 | 作用 |
+|---|---|
+| `--dry-run` | 只打印将执行的命令，不改机器 |
+| `--skip-arduino` | 跳过 ESP32 Arduino env（避免平台额外声明的 933MB `toolchain-riscv32-esp` 下载；Arduino 可用时再单独安装） |
+| `--skip-pip` | 不装 Python 包，只装 PlatformIO 平台/框架 |
+| `--skip-platforms` | 只处理 Python 包，不装 PlatformIO 平台依赖 |
+| `--user` | 给 pip 传 `--user`（非管理员/个人环境） |
+| `--upgrade` | 用 pip 升级所有必需 Python 包 |
+| `--no-verify` | 跳过最后的 `mcu.py doctor` |
+
+Pip 若因系统托管 Python（PEP 668）或权限失败，请改用虚拟环境，或加 `--user`；不要随意使用 `--break-system-packages`。Linux 的 `dialout`/udev、macOS 的 CP210x/CH340 驱动、Windows 的 CP210x/CH340/ST-Link 驱动说明见 [docs/cross-platform.md](docs/cross-platform.md) 和 [docs/troubleshooting.md](docs/troubleshooting.md)。
 
 ## 快速上手
 
@@ -136,6 +176,8 @@ ESP-IDF 工程必须在**纯 ASCII 路径**构建：本 kit 位于 `...\文档\.
 mcu-terminal\
 ├─ mcu.cmd / mcu.ps1              Windows 原有入口（保留；.cmd 仅按进程绕过执行策略）
 ├─ mcu.py / mcu.sh                新增跨平台 CLI（Python 3）与 Linux/macOS 薄包装
+├─ install_toolchain.py           跨平台工具链安装器（Python 包 + PlatformIO 平台/框架/工具链）
+├─ install-toolchain.sh / .cmd    Linux/macOS 与 Windows 薄包装
 ├─ tools\
 │  ├─ mcu_lib.py                  跨平台共享工具（OpenOCD 定位、探针解析、F030 helper）
 │  ├─ pyocd_shim.py               pyOCD + prettytable 3.19 兼容包装（不要直接运行 pyocd）
