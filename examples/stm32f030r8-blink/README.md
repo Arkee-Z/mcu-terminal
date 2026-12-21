@@ -20,6 +20,26 @@
 .\mcu.cmd monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
 ```
 
+跨平台 CLI（新增，Python 3；Windows / Linux / macOS）：
+
+```powershell
+# Windows（与 mcu.cmd 并存）
+python mcu.py flash -Target stm32 -Project examples\stm32f030r8-blink
+python mcu.py monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
+```
+
+```sh
+# Linux / macOS：mcu.py 先构建，再用 tools/flash_stm32f030.py 自动选 ST-Link
+./mcu.sh flash -Target stm32 -Project examples/stm32f030r8-blink
+python3 -m pip install -U platformio pyserial pyocd
+# 或直接运行 helper（先 build）：
+python3 examples/stm32f030r8-blink/tools/flash_stm32f030.py -Elf examples/stm32f030r8-blink/.pio/build/nucleo_f030r8/firmware.elf
+```
+
+- 原 `platformio.ini` 的 `upload_command` 仍是 Windows PowerShell helper（`flash-stm32f030.ps1`），未改动；`mcu.py` **不调用**它，而是走跨平台 Python helper（`flash_stm32f030.py`），所以 Linux/macOS 也能烧录。
+- `-Probe <serial>` 或环境变量 `MCU_STLINK_SERIAL` 可强制指定探针。
+- 详细说明和平台差异见 [docs/cross-platform.md](../../docs/cross-platform.md)。
+
 串口应看到：
 
 ```text

@@ -1,4 +1,4 @@
-# 故障排查（Windows / PowerShell）
+# 故障排查（Windows / PowerShell；跨平台 CLI 见 [cross-platform.md](cross-platform.md)）
 
 先跑这两条，把输出留着再往下查：
 
@@ -7,18 +7,18 @@
 .\mcu.cmd doctor
 ```
 
-下文命令都在 kit 根目录执行，`COMx` 换成 `detect` 里实际看到的 USB-UART 口。平台/接线细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；学习顺序见 [route.md](route.md)。
+下文命令都在 kit 根目录执行，`COMx` 换成 `detect` 里实际看到的 USB-UART 口。平台/接线细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；学习顺序见 [route.md](route.md)。Linux/macOS 端口名与 `mcu.py` 用法见 [cross-platform.md](cross-platform.md)。
 
 ## 本机基线（写文档时实测）
 
 - 系统：Windows PowerShell 5.1；`Get-ExecutionPolicy -List` 全部 `Undefined`（默认 Restricted），`.\mcu.ps1` 会被拦，`.\mcu.cmd` 正常。
 - 工具：Python 3.15.2（`C:\Python315\python.exe`）、PlatformIO Core 6.2.0、esptool 5.7.0、pyOCD 0.47.0 + prettytable 3.19.0、OpenOCD（PlatformIO 自带的 tool-openocd）。
-- 探针：2026-12-21 F103/F030 验证时连接两个 ST-Link：① 独立 ST-Link V2（`0483:3748`，唯一 ID `37FF71064E57343676BF1443`，无 VCP）→ STM32F103；② 板载 ST-Link V2-1（`0483:374B`，唯一 ID `066CFF343339415043225136`，VCP COM8）→ NUCLEO-F030R8。`pyocd list` 会把 Nucleo 标为 `NUCLEO-F030R8`。F103 默认 PlatformIO 上传与 OpenOCD 还原此前已实测；F103 串口验证走 CH340 UART bootloader（`-Env f103-serial -Port COM9`，BOOT0 高）；pyOCD 仅限读/小镜像，见 [3](#3-pyocd-报-invalid-value-for-hrules)。F030 的烧录用示例自定义 upload 自动选择探针（见 [15](#15-多个-st-link--f030-烧录用错探针)）。**Arduino 验证收尾时 STM32 未连接，`detect` 无探针。**
-- 串口：2026-12-21 Arduino 验证收尾时只有 **COM7**（ESP32 CP210x，`USB VID:PID=10C4:EA60`）；F103/F030 验证时另有 F030 的 ST-Link VCP **COM8**（`0483:374B`）和 F103 的 **CH340 COM9**（`1A86:7523`，USART1 PA9/PA10）。COM3–COM6 是蓝牙虚拟串口（`BTHENUM`），`detect` 会跳过。
+- 探针（2026-12-21 跨平台 CLI 测试时两个）：① 独立 ST-Link V2（`0483:3748`，唯一 ID `37FF71064E57343676BF1443`，无 VCP）→ STM32F103；② 板载 ST-Link V2-1（`0483:374B`，唯一 ID `066CFF343339415043225136`，VCP COM8）→ NUCLEO-F030R8。`pyocd list` 会把 Nucleo 标为 `NUCLEO-F030R8`。F103 默认 PlatformIO 上传与 OpenOCD 恢复此前已实测；F103 串口验证曾走 CH340 UART bootloader（`-Env f103-serial -Port COM9`，BOOT0 高）；pyOCD 仅限读/小镜像，见 [3](#3-pyocd-报-invalid-value-for-hrules)。F030 的烧录：原 CLI 用 PowerShell upload；新 `mcu.py` 用 Python helper 自动选探针（见 [15](#15-多个-st-link--f030-烧录用错探针)）。
+- 串口（2026-12-21 跨平台 CLI 测试时）：**COM7**（ESP32 CP210x，`USB VID:PID=10C4:EA60`）+ **COM8**（F030 ST-Link VCP，`0483:374B`）；F103 CH340 当时未连接（此前 F103 串口验证时为 **COM9**，`1A86:7523`，USART1 PA9/PA10）。COM3–COM6 是蓝牙虚拟串口（`BTHENUM`），`detect` 会跳过。
 - STM32F103：**已完成串口 monitor 实机验证**（外部 CH340 → COM9；示例加入 USART1 115200 8N1 + `SCB->VTOR` 修正；`flash -Target stm32 -Env f103-serial -Port COM9` 走 UART bootloader 2.31 s 成功；`monitor -Target stm32 -Port COM9` 输出 `LED ON/LED OFF`）。当前 `BOOT0` 高，正常上电运行需切回 0；细节见 [stm32.md](stm32.md) §8 与 [16](#16-stm32f103-uart-bootloader-烧录与-vtor)。
 - ESP32：**ESP-IDF 已在普通 PowerShell + ASCII 构建副本 `C:\mcu\esp32-blink` 完成实机验证**（构建 141 s、PlatformIO 上传、esptool 合并镜像直刷、串口输出、交互式 monitor；ESP32-D0WD-V3，MAC `f4:2d:c9:71:3b:68`）。**Arduino env `esp32dev-arduino` 也已于 2026-12-21 验证**（框架 4.40000.0 + esp32-libs 4.0.0；当前终端内 SCons 构建 34.11 s、PlatformIO 上传 12.46 s、串口/monitor、合并镜像直刷 3.7 s）。DSH 沙箱里 ESP-IDF 的 CMake/Ninja 仍会卡在 `Reading CMake configuration...`；Arduino env 用 SCons，不受此限制。平台还声明了非必需的 933MB `toolchain-riscv32-esp`，本机 Arduino 验证时跳过。详见 [esp32.md](esp32.md)、[evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)、[evidence/esp32-arduino-verification.md](evidence/esp32-arduino-verification.md)。
 - STM32F030R8：**已完成实机验证**（`examples\stm32f030r8-blink`：构建首次 195.43 s 含安装 CubeF0、增量 0.97 s、烧录 `Verified OK`、COM8 串口输出 banner + LED ON/OFF、交互式 monitor；原始 64KB 备份写回后回读 SHA256 一致）。细节见 [stm32f030.md](stm32f030.md) 与 [evidence/](evidence/README.md)。
-- 这套环境：2026-12-21 Arduino 验证收尾时 `detect` 显示 `COM7`（ESP32 CP210x）+ `Skipped Bluetooth/virtual ports: COM3...`，无 STM32 探针；F103/F030 验证时曾显示 `COM8` + `COM9` + 两个 `STM32 STLink`。`doctor` 结尾是 `Result: core tools are ready.`。以当前 `detect` 为准。
+- 这套环境：2026-12-21 跨平台 CLI 测试时 `detect` 显示 `COM7`（ESP32 CP210x）+ `COM8`（F030 VCP）+ 两个 `STM32 STLink`，F103 CH340 未连接；此前 Arduino 验证收尾时曾只剩 COM7。`doctor` 结尾是 `Result: core tools are ready.`。跨平台 CLI 的 `python mcu.py doctor`/`detect` 也可用，详见 [cross-platform.md](cross-platform.md)。以当前 `detect` 为准。
 - 在受限沙箱里（本机 `C:\Users\Administrator\.platformio` 不可写）运行 `build/flash/monitor` 时，`mcu.ps1` 会自动启用 `tools\pio_sandbox`：可写缓存放到 kit 本地 `.pio-state\`，复用 `~/.platformio` 的 core/venv/平台/包，并打印一条 `NOTE: PlatformIO core directory (~/.platformio) is not writable here (sandbox)...`；这是预期回退，不是错误（见 [11](#11-沙箱--pip-临时目录--权限错误)）。ESP-IDF 构建在沙箱里会被 CLI 拦截（见 [11](#11-沙箱--pip-临时目录--权限错误)）。
 
 ## 症状索引

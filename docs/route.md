@@ -1,8 +1,8 @@
 # 纯终端路线：ESP32 + STM32（Windows / PowerShell）
 
-不装 IDE。改代码、构建、烧录、看串口都在 PowerShell 里完成。
+不装 IDE。改代码、构建、烧录、看串口都在终端里完成：Windows 用 PowerShell（`mcu.cmd` / `mcu.ps1`），Windows/Linux/macOS 用跨平台 `mcu.py`（Linux/macOS 可 `./mcu.sh`）。
 
-本文件只回答"按什么顺序学、每阶段做什么、怎么算学会"；板子引脚、框架 API 和实测细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；报错先查 [troubleshooting.md](troubleshooting.md)。
+本文件只回答"按什么顺序学、每阶段做什么、怎么算学会"；板子引脚、框架 API 和实测细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；报错先查 [troubleshooting.md](troubleshooting.md)。跨平台 CLI（Windows/Linux/macOS）见 [cross-platform.md](cross-platform.md)。
 
 ## 先确认手上的硬件
 
@@ -12,7 +12,7 @@
 | STM32F030R8（NUCLEO-F030R8，Cortex-M0，64KB Flash / 8KB RAM） | 已接板载 ST-Link V2-1，可实机烧录；VCP = COM8 | ST-Link / SWD：`flash -Target stm32 -Project examples\stm32f030r8-blink`（自动选探针，无需 `-Port`） | 板载 ST-Link VCP（本机 COM8，USART2 PA2/PA3，115200 8N1） | 示例工程 `examples\stm32f030r8-blink`；LED = PA5（高电平亮）；构建/烧录/串口/monitor 均已实机验证（见 [stm32f030.md](stm32f030.md)）；多 ST-Link 时用自定义 upload 自动选 Nucleo 探针 |
 | ESP32（ESP32-D0WD-V3，4MB Flash） | 已接 USB-UART（**COM7**，CP210x `10C4:EA60`），可实机烧录 | USB-UART：`flash -Target esp32 -Port COM7` | 同一个 USB-UART 口（COM7） | 示例工程 `examples\esp32-blink` 含 `esp32dev`（ESP-IDF，默认）与 `esp32dev-arduino`（Arduino）两个 env；**两个 env 的构建/PlatformIO 上传/串口/monitor/合并镜像直刷均已实机验证**（ESP-IDF 在普通 PowerShell + ASCII 副本；Arduino 用 SCons，2026-12-21 在当前终端验证）。Arduino 框架已安装；平台还声明了非必需的 933MB riscv32 工具链，本机验证时跳过。见 [esp32.md](esp32.md)、[evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)、[evidence/esp32-arduino-verification.md](evidence/esp32-arduino-verification.md) |
 
-2026-12-21 **Arduino 验证收尾**时 `detect` 只见 **COM7**（ESP32 CP210x）+ 蓝牙 COM3–COM6（蓝牙口会被跳过）；STM32 的 ST-Link/CH340 当时未连接。F103/F030 验证阶段（同日）曾看到两个 ST-Link（Nucleo `NUCLEO-F030R8` + F103 独立 ST-Link）、F030 VCP **COM8**、F103 CH340 **COM9**。换机器/插拔后以 `detect` 为准；ESP32 CPU 是 ESP32-D0WD-V3 rev3.1，MAC `f4:2d:c9:71:3b:68`；F030 探针唯一 ID `066CFF343339415043225136`。
+2026-12-21 **跨平台 CLI 测试**时 `detect` 显示 **COM7**（ESP32 CP210x）、**COM8**（F030 ST-Link VCP）、两个 ST-Link（Nucleo `NUCLEO-F030R8` + F103 独立 ST-Link），以及蓝牙 COM3–COM6（跳过）；F103 CH340 当时未连接（此前 F103 串口验证时曾是 **COM9**）。换机器/插拔后以 `detect` 为准；ESP32 CPU 是 ESP32-D0WD-V3 rev3.1，MAC `f4:2d:c9:71:3b:68`；F030 探针唯一 ID `066CFF343339415043225136`。
 
 ## 先记住这些命令
 
@@ -82,7 +82,7 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **目标**：能逐环确认"写代码 → 编译 → 下载 → 运行 → 观察"这条链路；分清下载口、调试口和串口。
 
 **练习**
-1. 在 kit 根目录执行 `detect` 和 `doctor`，确认当前连接的板子与工具链正常：2026-12-21 Arduino 验证收尾时 `detect` 只有 `COM7`（ESP32 CP210x）；F103/F030 验证阶段还连接过两个 ST-Link（Nucleo + F103）、F030 VCP `COM8`、F103 CH340 `COM9`。接回相应板子后按 `detect` 显示的端口/探针使用。若 `detect` 看不到 USB-UART，先按 [troubleshooting.md](troubleshooting.md) §1 装 CP2102/CH340 驱动。`doctor` 若报缺工具，在普通终端装：`python -m pip install -U platformio` / `python -m pip install -U esptool` / `python -m pip install pyocd` / `python -m pip install pyserial`（本机已齐，无需重装）。
+1. 在 kit 根目录执行 `detect` 和 `doctor`，确认当前连接的板子与工具链正常：2026-12-21 跨平台 CLI 测试时 `detect` 显示 `COM7`（ESP32）、`COM8`（F030 VCP）、两个 ST-Link（Nucleo + F103）；F103 CH340 当时未连接（此前为 `COM9`）。接回相应板子后按 `detect` 显示的端口/探针使用。若 `detect` 看不到 USB-UART，先按 [troubleshooting.md](troubleshooting.md) §1 装 CP2102/CH340 驱动。`doctor` 若报缺工具，在普通终端装：`python -m pip install -U platformio` / `python -m pip install -U esptool` / `python -m pip install pyocd` / `python -m pip install pyserial`（本机已齐，无需重装）。
 2. 打开 `examples\stm32-blink\platformio.ini`、`examples\stm32f030r8-blink\platformio.ini` 和 `examples\esp32-blink\platformio.ini`，确认板型、框架、下载方式；浏览 `src` 里的入口函数。F103 的 `platformio.ini` 现在有默认 `bluepill_f103c8`（ST-Link）和 `f103-serial`（UART bootloader）两个 env。
 3. 认清物理接口：STM32F103 除了独立 ST-Link 的 SWDIO / SWCLK / GND，还接了 CH340 的 TX/RX 到 PA9/PA10（COM9）；本轮 F103 用 UART bootloader 烧录/启动，**当前 BOOT0 为高**（系统 bootloader）。要正常上电运行，F103/F030 的 BOOT0 跳线都应保持 0（从主 flash 启动）；ESP32 正常启动时 GPIO0 为高，下载时要拉低。NUCLEO-F030R8 的板载 ST-Link 已把 SWD 和 VCP 串口接好，只需一根 USB 线；ESP32 也用 USB 线。
 4. 守住安全线：不要做 mass erase / chip erase、不要写 option bytes 或读出保护（RDP）；覆盖前先备份。本机已把 F103 和 F030 的原始 64KB flash 备份在 `backups\`（`*.bin` 仅本地保留，不随公开仓库发布；哈希见 [backups/README.md](../backups/README.md)）。F103 还原用 `flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin`（走 OpenOCD，需要 ST-Link，全镜像安全；UART bootloader 不用于整片恢复）；F030 还原用 [backups/README.md](../backups/README.md) §2 的显式探针 OpenOCD。`clean` 只删 `.pio` 构建产物，不等于擦芯片。

@@ -1,0 +1,147 @@
+# 跨平台 CLI（Windows / Linux / macOS）
+
+本 kit 原有的 `mcu.cmd` / `mcu.ps1` 保持不动；新增一套 Python 3 CLI 和 POSIX 胶水，让同样的操作可以在 Linux/macOS 的 shell 里完成。
+
+## 新增文件
+
+| 文件 | 作用 |
+|---|---|
+| [`mcu.py`](../mcu.py) | 跨平台主 CLI：`doctor` / `detect` / `build` / `flash` / `monitor` / `clean` / `help` |
+| [`mcu.sh`](../mcu.sh) | Linux/macOS 薄包装：找到 `python3`（或 `python`）后执行 `mcu.py` |
+| [`tools/mcu_lib.py`](../tools/mcu_lib.py) | 共享工具：pyserial 枚举、pyOCD 输出解析、OpenOCD 定位、`platformio.ini` 环境解析、F030 探针选择 |
+| [`examples/stm32f030r8-blink/tools/flash_stm32f030.py`](../examples/stm32f030r8-blink/tools/flash_stm32f030.py) | NUCLEO-F030R8 的跨平台烧录 helper（OpenOCD + ST-Link 自动选探针） |
+
+原有 [`mcu.ps1`](../mcu.ps1)、[`mcu.cmd`](../mcu.cmd)、F030 的 [`flash-stm32f030.ps1`](../examples/stm32f030r8-blink/tools/flash-stm32f030.ps1) 以及 [`platformio.ini`](../examples/stm32f030r8-blink/platformio.ini) 均保留；Windows 上原来的命令继续可用。
+
+## 依赖
+
+- Python 3（Linux/macOS 用 `python3`；Windows 若只有 `python` 也可）
+- PlatformIO Core：`python -m pip install -U platformio`（或已有 `pio` 命令）
+- `pyserial`：`detect`/串口提示需要；`python -m pip install -U pyserial`
+- 可选：`esptool`（`-Method esptool` 直刷）、`pyocd`（探针列表 / pyOCD 备用）、OpenOCD（ST-Link 烧录；PlatformIO 的 `tool-openocd` 包通常随 STM32 首次构建安装，也可系统安装）
+
+CLI 不需要 PowerShell。
+
+## 快速使用
+
+Windows（也可以继续用 `mcu.cmd`）：
+
+```powershell
+python mcu.py doctor
+python mcu.py detect
+python mcu.py build -Target stm32
+python mcu.py flash -Target stm32
+python mcu.py flash -Target stm32 -Project examples\stm32f030r8-blink
+python mcu.py monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Env esp32dev-arduino
+```
+
+Linux / macOS：
+
+```sh
+./mcu.sh doctor
+./mcu.sh detect
+./mcu.sh build -Target stm32
+./mcu.sh flash -Target stm32
+./mcu.sh flash -Target stm32 -Project examples/stm32f030r8-blink
+./mcu.sh monitor -Target esp32 -Port /dev/ttyUSB0 -Project ~/mcu/esp32-blink -Env esp32dev-arduino
+# 等价：python3 mcu.py ...
+```
+
+端口使用操作系统实际名称，`detect` 会列出：
+
+- Windows：`COM7`、`COM8`、`COM9` ...
+- Linux：`/dev/ttyUSB0`、`/dev/ttyACM0` ...
+- macOS：`/dev/cu.usbserial-*`、`/dev/cu.wchusbserial*`、`/dev/cu.usbmodem*` ...
+
+`-Target` 等选项也接受小写别名 `--target`、`--project`、`--env`、`--port`、`--method`、`--firmware`、`--address`、`--mcu`、`--baud`。
+
+## 各板子的路径
+
+### ESP32
+
+与原来的 PlatformIO 流程相同，只是入口换成 Python：
+
+```sh
+# ESP-IDF（默认 env）
+./mcu.sh build -Target esp32 -Project ~/mcu/esp32-blink
+./mcu.sh flash -Target esp32 -Port /dev/ttyUSB0 -Project ~/mcu/esp32-blink
+./mcu.sh monitor -Target esp32 -Port /dev/ttyUSB0 -Project ~/mcu/esp32-blink -Baud 115200
+
+# Arduino env
+./mcu.sh build -Target esp32 -Project ~/mcu/esp32-blink -Env esp32dev-arduino
+./mcu.sh flash -Target esp32 -Port /dev/ttyUSB0 -Project ~/mcu/esp32-blink -Env esp32dev-arduino
+```
+
+- ESP-IDF 在 Windows 上的 CMake/中文路径保护仍在 `mcu.py` 中生效（仅 Windows）；Linux/macOS 不受该 Windows CP936 问题限制。
+- Arduino env 用 SCons；`mcu.py` 不阻止它在受限终端内构建。
+- `-Method esptool` 直刷需要 `esptool`：
+  ```sh
+  ./mcu.sh flash -Target esp32 -Port /dev/ttyUSB0 -Method esptool -Firmware merged-arduino.bin -Address 0x0
+  ```
+
+### STM32F103
+
+```sh
+# 默认 ST-Link + PlatformIO/OpenOCD
+./mcu.sh build -Target stm32
+./mcu.sh flash -Target stm32
+
+# UART bootloader（f103-serial；BOOT0=1，CH340 接 PA9/PA10）
+./mcu.sh flash -Target stm32 -Env f103-serial -Port /dev/ttyUSB0
+./mcu.sh monitor -Target stm32 -Port /dev/ttyUSB0 -Baud 115200
+
+# 直接 OpenOCD / 指定镜像（F103 专用）
+./mcu.sh flash -Target stm32 -Method openocd -Firmware firmware.elf
+./mcu.sh flash -Target stm32 -Method openocd -Firmware backup.bin -Address 0x08000000
+```
+
+`-Method openocd` 和 `-Method pyocd` 仍按原 CLI 的 F103 行为实现；F030 请使用下面的默认路径。
+
+### STM32F030R8（NUCLEO-F030R8）
+
+现有 `platformio.ini` 的 `upload_command` 是为 Windows 的 PowerShell helper 写的，Linux/macOS 不能直接用 `pio run -t upload`。`mcu.py` 的 `flash` 会：
+
+1. 用 PlatformIO 构建选定的 env（`nucleo_f030r8`）；
+2. 不调用 `upload_command`，而是调用 [`flash_stm32f030.py`](../examples/stm32f030r8-blink/tools/flash_stm32f030.py)；
+3. 用 `pyocd list` 找出所有 ST-Link，逐个用 OpenOCD `board/st_nucleo_f0.cfg` + `adapter serial` 检查，再烧录并校验。
+
+```sh
+./mcu.sh flash -Target stm32 -Project examples/stm32f030r8-blink
+# 多探针时强制指定 Nucleo 的 ST-Link：
+./mcu.sh flash -Target stm32 -Project examples/stm32f030r8-blink -Probe 066CFF343339415043225136
+# 也可以先 build，再直接运行 Python helper：
+./mcu.sh build -Target stm32 -Project examples/stm32f030r8-blink
+python3 examples/stm32f030r8-blink/tools/flash_stm32f030.py -Elf examples/stm32f030r8-blink/.pio/build/nucleo_f030r8/firmware.elf
+```
+
+`-Probe` 或环境变量 `MCU_STLINK_SERIAL` 可覆盖自动选择。`mcu.py` 不支持 F030 的 `-Method openocd` / `-Method pyocd`（与原 CLI 的限制一致）；整片恢复请继续使用 `backups/README.md` 中的显式探针 OpenOCD 命令。
+
+Windows 上原有命令保持不变：
+
+```powershell
+.\mcu.cmd flash -Target stm32 -Project examples\stm32f030r8-blink
+```
+
+它仍通过原 `flash-stm32f030.ps1` 完成自动选探针。
+
+## 平台差异与限制
+
+- **Windows**：ESP-IDF 仍需普通 PowerShell/终端 + ASCII 工程路径；`mcu.py` 会做同样的提前检查。Arduino/SCons 不受此限制。
+- **Linux**：需要给当前用户串口权限（例如加入 `dialout` 组后重新登录），ST-Link/pyOCD 可能需要 udev 规则；否则 OpenOCD/pyOCD 会找不到探针或串口。具体规则以发行版/OpenOCD 包为准。
+- **macOS**：串口通常是 `/dev/cu.*`；CP210x/CH340 可能需要额外驱动；ST-Link 通过 libusb/系统驱动访问。
+- **WSL**：WSL 不直接继承 Windows 的 COM 口；要烧录硬件需要 `usbipd-win` 等 USB 直通，或直接在 Windows 宿主上运行 CLI。WSL 更适合做构建。
+- **PyOCD 的 F103 目标**：仍是 `stm32f103rc`（256KB/2KB 页）；`mcu.py` 不改变这个限制，整片恢复用 PlatformIO/OpenOCD。
+- **F030 直刷限制**：`mcu.py` 只通过默认 pio 路径调用 Python helper；`-Method openocd`/`pyocd` 会报错。
+- **原有 Windows 专用文件**：`mcu.cmd`、`mcu.ps1`、F030 的 PowerShell `upload_command` 仍存在且只在 Windows 上工作；Python CLI 是新增的跨平台路径，不会删除它们。
+
+## 实际测试范围（2026-12-21）
+
+本次新增后在本机（Windows 11，Python 3.15.2，PlatformIO 6.2.0）验证：
+
+- `mcu.py doctor`、`detect`：正常识别 COM7（ESP32）、COM8（F030 VCP）、两个 ST-Link。
+- 构建：STM32F103、STM32F030R8、ESP32 Arduino env 均通过。
+- 烧录：F103 默认 ST-Link（PlatformIO）通过；F103 `-Method openocd -Firmware` 通过；F030 默认路径（Python helper 自动选到 Nucleo ST-Link `066C...`）通过，独立运行 `flash_stm32f030.py` 也通过；ESP32 Arduino env 的 PlatformIO 上传和 esptool 合并镜像直刷均通过。
+- 串口/monitor：F030（COM8）、ESP32 Arduino（COM7）通过。
+- `mcu.sh` 在 WSL（Arch Linux，Python 3.14，无 PlatformIO）验证 `help`、`doctor`、`detect` 与 F030 helper `--help`；WSL 未安装 PlatformIO，未做完整 Linux 构建/烧录。
+
+**尚未在原生 Linux/macOS 上做完整 build/flash/monitor 验证**；跨平台路径按 POSIX 实现，Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。
