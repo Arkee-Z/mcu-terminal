@@ -1,0 +1,76 @@
+==> MCU Terminal Kit toolchain installer
+  Kit root : /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal
+  OS       : Darwin 27.2.0 (arm64)
+  Python   : 3.14.6 [/Users/arkee/.pyenv/versions/3.14.6/bin/python3]
+
+==> Python packages
+All Python packages are already installed (platformio, pyserial, esptool, pyocd). Use --upgrade to update them.
+
+==> PlatformIO platforms / frameworks / toolchains
+
+--- examples/esp32-blink :: esp32dev ---
+$ /Users/arkee/.pyenv/versions/3.14.6/bin/python3 -m platformio pkg install -d /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/esp32-blink -e esp32dev
+Resolving esp32dev dependencies...
+Already up-to-date.
+
+--- examples/esp32-blink :: esp32dev-arduino ---
+NOTE: ESP32 Arduino env may also download PlatformIO's toolchain-riscv32-esp (~933 MB) even though esp32dev is Xtensa. Use --skip-arduino to avoid that download.
+$ /Users/arkee/.pyenv/versions/3.14.6/bin/python3 -m platformio pkg install -d /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/esp32-blink -e esp32dev-arduino
+Resolving esp32dev-arduino dependencies...
+Already up-to-date.
+
+--- examples/stm32-blink :: bluepill_f103c8 ---
+$ /Users/arkee/.pyenv/versions/3.14.6/bin/python3 -m platformio pkg install -d /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/stm32-blink -e bluepill_f103c8
+Resolving bluepill_f103c8 dependencies...
+Already up-to-date.
+
+--- examples/stm32-blink :: f103-serial ---
+$ /Users/arkee/.pyenv/versions/3.14.6/bin/python3 -m platformio pkg install -d /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/stm32-blink -e f103-serial
+Resolving f103-serial dependencies...
+Already up-to-date.
+
+--- examples/stm32f030r8-blink :: nucleo_f030r8 ---
+$ /Users/arkee/.pyenv/versions/3.14.6/bin/python3 -m platformio pkg install -d /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/stm32f030r8-blink -e nucleo_f030r8
+Resolving nucleo_f030r8 dependencies...
+Already up-to-date.
+
+==> Verifying with mcu.py doctor
+$ /Users/arkee/.pyenv/versions/3.14.6/bin/python3 /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/mcu.py doctor
+==> MCU Terminal Kit doctor
+  Kit root   : /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal
+  OS         : Darwin 27.2.0 (arm64)
+  Python     : 3.14.6 [/Users/arkee/.pyenv/versions/3.14.6/bin/python3]
+  PlatformIO : OK  (PlatformIO Core, version 6.2.0)
+  esptool    : OK  (esptool v5.7.0)
+  pyOCD      : OK  (0.47.0) [via tools/pyocd_shim.py]
+  pyserial   : OK
+  OpenOCD    : OK  (/Users/arkee/.platformio/packages/tool-openocd/bin/openocd)
+  Examples   :
+    esp32-blink          present
+    stm32-blink          present
+    stm32f030r8-blink    present
+
+==> Serial ports (USB/UART)
+  No USB/UART serial ports found.
+  Skipped Bluetooth/virtual ports: /dev/cu.debug-console, /dev/cu.Bluetooth-Incoming-Port, /dev/cu.EDIFIERLolliANC, /dev/cu.EDIFIERLolliPods2022, /dev/cu.EDIFIERLolliANC3
+
+==> Debug probes (pyOCD)
+    #   Probe/Board    Unique ID                  Target  
+  --------------------------------------------------------
+    0   STM32 STLink   37FF71064E57343676BF1443   n/a     
+Result: core tools are ready.
+
+==> Next steps
+  Windows:  python mcu.py doctor
+  Linux:    ./mcu.sh doctor
+  macOS:    ./mcu.sh doctor
+  Then:     python mcu.py detect    (or ./mcu.sh detect)
+            python mcu.py build -Target stm32
+            python mcu.py flash -Target stm32 -Project examples/stm32f030r8-blink
+  Existing Windows commands (mcu.cmd / mcu.ps1) still work.
+
+==> USB driver / permission notes (not installed by this script)
+  - Ports:           /dev/cu.usbserial-*, /dev/cu.wchusbserial*, /dev/cu.usbmodem*
+  - CP210x/CH340:    install the vendor driver if the board does not appear
+  - ST-Link:         usually works through the OS/libusb; verify with pyOCD
+  - Driver details: docs/troubleshooting.md and docs/cross-platform.md

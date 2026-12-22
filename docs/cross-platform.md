@@ -162,13 +162,30 @@ Windows 上原有命令保持不变：
 
 - **Windows**：ESP-IDF 仍需普通 PowerShell/终端 + ASCII 工程路径；`mcu.py` 会做同样的提前检查。Arduino/SCons 不受此限制。
 - **Linux**：需要给当前用户串口权限（例如加入 `dialout` 组后重新登录），ST-Link/pyOCD 可能需要 udev 规则；否则 OpenOCD/pyOCD 会找不到探针或串口。具体规则以发行版/OpenOCD 包为准。
-- **macOS**：串口通常是 `/dev/cu.*`；CP210x/CH340 可能需要额外驱动；ST-Link 通过 libusb/系统驱动访问。
+- **macOS**：串口通常是 `/dev/cu.*`；CP210x/CH340 可能需要额外驱动；ST-Link 通过 libusb/系统驱动访问。`mcu.py detect` 会过滤 `hwid == n/a` 的虚拟/蓝牙/音频端口（如 `/dev/cu.debug-console`、`/dev/cu.Bluetooth-Incoming-Port`）；如果你确实要使用一个没有 USB VID/PID 的串口设备，直接显式传 `-Port`。
+- **macOS 可执行位**：正常 `git clone` 会保留 `mcu.sh` / `install-toolchain.sh` / Python helper 的 `100755` 权限。若通过 zip、网盘或某些同步工具拷贝后出现 `Permission denied`，执行：`chmod +x mcu.sh install-toolchain.sh install_toolchain.py examples/stm32f030r8-blink/tools/flash_stm32f030.py`。
 - **WSL**：WSL 不直接继承 Windows 的 COM 口；要烧录硬件需要 `usbipd-win` 等 USB 直通，或直接在 Windows 宿主上运行 CLI。WSL 更适合做构建。
 - **PyOCD 的 F103 目标**：仍是 `stm32f103rc`（256KB/2KB 页）；`mcu.py` 不改变这个限制，整片恢复用 PlatformIO/OpenOCD。
 - **F030 直刷限制**：`mcu.py` 只通过默认 pio 路径调用 Python helper；`-Method openocd`/`pyocd` 会报错。
 - **原有 Windows 专用文件**：`mcu.cmd`、`mcu.ps1`、F030 的 PowerShell `upload_command` 仍存在且只在 Windows 上工作；Python CLI 是新增的跨平台路径，不会删除它们。
 
-## 实际测试范围（2026-12-21）
+## 实际测试范围（2026-12-21 / 2026-12-22）
+
+### macOS（Apple Silicon，2026-12-22）
+
+在 macOS 27.2.1（Darwin 27.2.0 arm64）、Python 3.14.6、PlatformIO 6.2.0、`ststm32` 20.0.0 上，用独立 ST-Link V2 对 STM32F103 验证：
+
+- `./mcu.sh doctor`、`./mcu.sh detect`：通过；检测到 ST-Link `37FF...`。修复了 `/dev/cu.debug-console` 等 `hwid == n/a` 虚拟端口被误列为 USB 串口的问题。
+- `./mcu.sh build -Target stm32`：首次 5.14 s，复测 0.34 s；RAM 116/20480 B、Flash 2156/65536 B。
+- `./mcu.sh flash -Target stm32`：首次 32.56 s（自动安装 PlatformIO 的 tool-openocd 等包），复测 1.11 s；`** Verified OK **`。
+- `./mcu.sh flash -Target stm32 -Method openocd -Firmware ...`：通过；`STLINK V2J37S7`、`device id = 0x00006410`、`flash size = 64 KiB`。
+- `python3 tools/pyocd_shim.py commander ... read32 0x4001100C`：7 次读数在 `0x00000000` / `0x00002000` 交替，证明 blink 在运行。
+- `./install-toolchain.sh`：退出码 0，各 env 均 up-to-date，doctor 通过。
+- 未验证：F103 串口/monitor（本机无 USB-UART）、F103 UART bootloader、ESP32/F030（未连接）、`-Method pyocd` 直刷。
+
+完整记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)。
+
+### Windows（2026-12-21）
 
 本次新增后在本机（Windows 11，Python 3.15.2，PlatformIO 6.2.0）验证：
 
@@ -179,4 +196,4 @@ Windows 上原有命令保持不变：
 - `mcu.sh` 在 WSL（Arch Linux，Python 3.14，无 PlatformIO）验证 `help`、`doctor`、`detect` 与 F030 helper `--help`；WSL 未安装 PlatformIO，未做完整 Linux 构建/烧录。
 - 安装器：Windows 上执行 `install_toolchain.py --dry-run`、完整 `install_toolchain.py`（各 env 均 up-to-date，验收通过）和 `install-toolchain.cmd --dry-run`；WSL 上执行 `install-toolchain.sh --dry-run --skip-arduino`（因无 pip/PlatformIO，只验证了命令规划与 POSIX wrapper，未实际安装工具链）。
 
-**尚未在原生 Linux/macOS 上做完整 build/flash/monitor 验证**；跨平台路径按 POSIX 实现，Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。
+**原生 Linux 的完整 build/flash/monitor 仍未验证**；macOS 已验证 STM32F103 + ST-Link V2 的 build/flash/直接 OpenOCD/SWD 与安装器，但 macOS 上的串口/monitor、ESP32、F030 仍未验证。Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。

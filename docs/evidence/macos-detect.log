@@ -1,0 +1,10 @@
+==> Serial ports (USB/UART)
+  No USB/UART serial ports found.
+  Skipped Bluetooth/virtual ports: /dev/cu.debug-console, /dev/cu.Bluetooth-Incoming-Port, /dev/cu.EDIFIERLolliANC, /dev/cu.EDIFIERLolliPods2022, /dev/cu.EDIFIERLolliANC3
+
+==> Debug probes (pyOCD)
+    #   Probe/Board    Unique ID                  Target  
+  --------------------------------------------------------
+    0   STM32 STLink   37FF71064E57343676BF1443   n/a     
+
+  ESP32 flash needs a serial port (-Port); STM32 ST-Link flash needs no port.

@@ -1,0 +1,23 @@
+==> MCU Terminal Kit doctor
+  Kit root   : /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal
+  OS         : Darwin 27.2.0 (arm64)
+  Python     : 3.14.6 [/Users/arkee/.pyenv/versions/3.14.6/bin/python3]
+  PlatformIO : OK  (PlatformIO Core, version 6.2.0)
+  esptool    : OK  (esptool v5.7.0)
+  pyOCD      : OK  (0.47.0) [via tools/pyocd_shim.py]
+  pyserial   : OK
+  OpenOCD    : OK  (/Users/arkee/.platformio/packages/tool-openocd/bin/openocd)
+  Examples   :
+    esp32-blink          present
+    stm32-blink          present
+    stm32f030r8-blink    present
+
+==> Serial ports (USB/UART)
+  No USB/UART serial ports found.
+  Skipped Bluetooth/virtual ports: /dev/cu.debug-console, /dev/cu.Bluetooth-Incoming-Port, /dev/cu.EDIFIERLolliANC, /dev/cu.EDIFIERLolliPods2022, /dev/cu.EDIFIERLolliANC3
+
+==> Debug probes (pyOCD)
+    #   Probe/Board    Unique ID                  Target  
+  --------------------------------------------------------
+    0   STM32 STLink   37FF71064E57343676BF1443   n/a     
+Result: core tools are ready.

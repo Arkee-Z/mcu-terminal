@@ -7,6 +7,8 @@
 > 本文所有“实测”结果来自 2026-12-20/21 连接在这台机器上的一块 STM32F103 板、独立 ST-Link V2 和 CH340 USB-UART（COM9）；关键实测日志已整理到 [`docs/evidence/`](evidence/README.md)，会话临时目录 `.tmp-work\` 不属于交付物。
 >
 > 本文针对 **STM32F103** 板。新接入的 NUCLEO-F030R8（板载 ST-Link + VCP 串口）见 [stm32f030.md](stm32f030.md)。F103 现在有两条烧录路径：ST-Link/SWD（默认 env）和 UART bootloader（`-Env f103-serial`，CH340 在 PA9/PA10）。本轮串口验证使用 **UART bootloader**：当前 `BOOT0` 为高（下载模式），app 由 `stm32flash -g` 启动；正常上电运行请把 BOOT0 切回 0。多探针选择见 [troubleshooting.md](troubleshooting.md) §15。
+>
+> **macOS 跨平台实测（2026-12-22，Apple Silicon）**：使用跨平台 CLI（`./mcu.sh`）与独立 ST-Link V2，`build -Target stm32`、`flash -Target stm32`（PlatformIO→OpenOCD）、`flash -Method openocd -Firmware ...` 和 pyOCD SWD 运行证明均通过；本机没有 USB-UART，F103 串口/monitor 与 UART bootloader 未在 macOS 上验证。详见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)。
 
 ## 0. 实测结论（先看这里）
 

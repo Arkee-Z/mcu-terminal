@@ -10,7 +10,7 @@ GitHub：<https://github.com/Arkee-Z/mcu-terminal>（public；原始固件 `.bin
 - **三个示例工程**：[`examples/stm32f030r8-blink`](examples/stm32f030r8-blink/)（NUCLEO-F030R8，STM32Cube HAL，板载 VCP 串口）、[`examples/stm32-blink`](examples/stm32-blink/)（STM32F103 中容量板，STM32Cube HAL，USART1 串口输出；支持 ST-Link 和 UART bootloader 两种烧录环境）、[`examples/esp32-blink`](examples/esp32-blink/)（PlatformIO：默认 ESP-IDF env + Arduino env，两个 env 均已实机验证）
 - **路线与实操**：[`docs/route.md`](docs/route.md)（从点灯到 RTOS 的分阶段路线）、[`docs/stm32f030.md`](docs/stm32f030.md)、[`docs/stm32.md`](docs/stm32.md)、[`docs/esp32.md`](docs/esp32.md)、[`docs/troubleshooting.md`](docs/troubleshooting.md)
 
-## 当前验证状态（2026-12-21，本机实测）
+## 当前验证状态（2026-12-21 / 2026-12-22，本机实测）
 
 | 项目 | 状态 | 说明 |
 |---|---|---|
@@ -23,8 +23,9 @@ GitHub：<https://github.com/Arkee-Z/mcu-terminal>（public；原始固件 `.bin
 | ESP32 Arduino env | ✅ 已验证（2026-12-21） | `esp32dev-arduino`：Arduino 框架 4.40000.0 + esp32-libs 4.0.0；构建 34.11 s、PlatformIO 上传 12.46 s、串口 banner + `LED ON/OFF`、交互式 monitor、Arduino 合并镜像（357120 B，含 `boot_app0.bin`）esptool 直刷均通过。见 [esp32.md](docs/esp32.md) 与 [esp32-arduino-verification.md](docs/evidence/esp32-arduino-verification.md) |
 | STM32F103 串口 monitor | ✅ 已验证（COM9） | 外部 CH340 USB-UART（`1A86:7523`）接 F103 的 PA9/PA10 → **COM9**；示例已加入 USART1（115200 8N1）+ `SCB->VTOR` 修正；`monitor -Target stm32 -Port COM9` 实测输出 `LED ON/LED OFF`。见 [stm32.md](docs/stm32.md) §8 |
 | 多 ST-Link 探针 | ✅ F030 自动选择；F103 默认流程已复测 | 2026-12-21 跨平台 CLI 测试时本机同时连接 Nucleo 的 ST-Link V2-1 和 F103 的 ST-Link V2；F030 的跨平台 helper 与原有 `upload_command` 均能选中 Nucleo；F103 默认 PlatformIO 上传通过（顺序变化时见 [troubleshooting.md](docs/troubleshooting.md) §15）。当前 F103 的 CH340 未连接 |
-| 跨平台 CLI（`mcu.py` / `mcu.sh`） | ✅ Windows 实测；WSL 基础命令已测 | Python CLI 在 Windows 上完成 F103/F030/ESP32 构建、F030 自动选探针烧录、F103 ST-Link/OpenOCD 烧录、ESP32 Arduino 上传与 esptool 直刷、F030/ESP32 monitor；WSL 验证 `mcu.sh` 的 `help/doctor/detect`。**原生 Linux/macOS 的完整构建/烧录未测**；详见 [docs/cross-platform.md](docs/cross-platform.md) |
-| 工具链安装脚本 | ✅ Windows 完整运行；WSL dry-run 已测 | `install_toolchain.py` 检查/安装 Python 包并逐个 env 安装 PlatformIO 平台/框架/工具链；Windows 上全量运行通过（各 env 均 up-to-date，结尾 `mcu.py doctor` 通过）；WSL 只跑了 `install-toolchain.sh --dry-run`，未在 Linux 实际安装大工具链 |
+| 跨平台 CLI（`mcu.py` / `mcu.sh`） | ✅ Windows 实测；macOS F103 实测；WSL 基础命令已测 | Python CLI 在 Windows 上完成 F103/F030/ESP32 构建、F030 自动选探针烧录、F103 ST-Link/OpenOCD 烧录、ESP32 Arduino 上传与 esptool 直刷、F030/ESP32 monitor；macOS 完成 F103 构建、PlatformIO/直接 OpenOCD 烧录、SWD 运行证明；WSL 验证 `mcu.sh` 的 `help/doctor/detect`。**原生 Linux 的完整构建/烧录未测；macOS 的串口/ESP32/F030 未测**；详见 [docs/cross-platform.md](docs/cross-platform.md) |
+| 工具链安装脚本 | ✅ Windows 完整运行；macOS 完整运行；WSL dry-run 已测 | `install_toolchain.py` 检查/安装 Python 包并逐个 env 安装 PlatformIO 平台/框架/工具链；Windows 和 macOS 上全量运行通过（各 env 均 up-to-date，结尾 `mcu.py doctor` 通过）；WSL 只跑了 `install-toolchain.sh --dry-run`，未在 Linux 实际安装大工具链 |
+| macOS + STM32F103 + ST-Link V2 | ✅ 已验证（2026-12-22） | Apple Silicon macOS 27.2.1；首次构建 5.14 s、复测 0.34 s；PlatformIO 上传（首次自动装 tool-openocd）与直接 OpenOCD 均 `Verified OK`；SWD 7 次采样 `0x0000`/`0x2000` 交替；`./install-toolchain.sh` 通过。无 USB-UART，F103 串口/monitor 未测；详见 [macos-stm32f103-verification.md](docs/evidence/macos-stm32f103-verification.md) |
 
 > 当前状态（2026-12-21 跨平台 CLI 测试）：`detect` 显示 `COM7`（ESP32，运行 Arduino env blink）、`COM8`（F030 VCP）、两个 ST-Link（Nucleo + F103）；F103 的 CH340 当前未连接。新 CLI 已实测：F103 通过 ST-Link 烧录（PlatformIO 与直接 OpenOCD）、F030 通过 Python helper 自动选中 Nucleo 并烧录（`Verified OK`）、ESP32 Arduino env 通过 PlatformIO 上传与 esptool 合并镜像直刷；F030（COM8）和 ESP32（COM7）的 monitor 已验证。原始固件备份只在本地 [`backups/`](backups/)（`*.bin` 被 `.gitignore` 排除，**不随公开仓库发布**）；需要还原时，STM32F103 执行 `.\mcu.cmd flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin`（走 OpenOCD，需要 ST-Link，不做 mass erase）；STM32F030R8 的恢复用 [backups/README.md](backups/README.md) 里的显式探针 OpenOCD 命令。**覆盖一块新板子前，请先自己备份。**
 
@@ -141,7 +142,7 @@ python mcu.py monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Env 
 - 端口用系统实际名称（`COM7` / `/dev/ttyUSB0` / `/dev/cu.*`）；`detect` 会列出。
 - **F030**：`mcu.py flash` 用 PlatformIO 构建，再用跨平台 Python helper 自动选 ST-Link；不触发原 Windows PowerShell `upload_command`。Windows 原 `mcu.cmd` 仍走原 PowerShell helper。
 - **ESP-IDF** 的 Windows 中文路径保护保留；Arduino env 用 SCons。`-AllowSandbox` 仍可用于受限 Windows 环境。
-- 本次新增在 Windows 上实测了 CLI 的 F103/F030/ESP32 构建与烧录、串口/monitor；WSL 验证了 `mcu.sh` 的 `help/doctor/detect`。**原生 Linux/macOS 的完整 build/flash 仍待验证**；详见 [docs/cross-platform.md](docs/cross-platform.md)。
+- Windows 上实测了 CLI 的 F103/F030/ESP32 构建与烧录、串口/monitor；macOS 上实测了 F103 + ST-Link V2 的构建、PlatformIO/直接 OpenOCD 烧录、SWD 运行证明与 `install-toolchain.sh`；WSL 验证了 `mcu.sh` 的 `help/doctor/detect`。**原生 Linux 完整流程、macOS 上的串口/ESP32/F030 仍待验证**；详见 [docs/cross-platform.md](docs/cross-platform.md)。
 
 ## 命令速查
 
@@ -229,7 +230,7 @@ mcu-terminal\
 | [docs/stm32.md](docs/stm32.md) | STM32F103：工具自检、SWD/CH340 接线、build/flash（ST-Link + UART bootloader）、USART1 monitor、VTOR 坑、SWD 运行证据、pyOCD 限制、备份与恢复、坑位表 |
 | [docs/esp32.md](docs/esp32.md) | ESP32 env 选择、ASCII 路径与中文路径保护、构建/烧录/串口/monitor 实测、Arduino 切换、esptool 直刷/合并镜像、BOOT/EN、CP2102/CH340 驱动 |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 无 COM 口/驱动、端口占用、pyOCD hrules、UnicodeDecodeError、ESP32 BOOT、ST-Link、板型选错、烧录/校验、monitor 乱码、`pio` vs `python -m platformio`、沙箱/临时目录、中文/OneDrive 路径、执行策略等 |
-| [docs/evidence/README.md](docs/evidence/README.md) | 关键终端输出副本：STM32F103（构建/ST-Link 烧录/SWD/恢复回读/UART 串口与串口烧录）、STM32F030R8（构建/烧录/串口/恢复）、ESP32（普通 PowerShell 构建/烧录/串口/monitor/合并镜像）及沙箱/Unicode 调查记录 |
+| [docs/evidence/README.md](docs/evidence/README.md) | 关键终端输出副本：STM32F103（构建/ST-Link 烧录/SWD/恢复回读/UART 串口与串口烧录）、STM32F030R8（构建/烧录/串口/恢复）、ESP32（普通 PowerShell 构建/烧录/串口/monitor/合并镜像）、macOS + STM32F103 + ST-Link V2（构建/上传/直接 OpenOCD/SWD）及沙箱/Unicode 调查记录 |
 
 STM32F103 实测结论（证据见 [stm32.md](docs/stm32.md) 与 [docs/evidence/README.md](docs/evidence/README.md)）：
 
@@ -301,7 +302,7 @@ Remove-Item -Recurse -Force C:\mcu\esp32-blink
 4. **STM32F103 板子实物**：确认 LED 在 PC13（低电平点亮）；如不是，改 `examples\stm32-blink\src\main.c` 的 `LED_GPIO_PORT` / `LED_PIN` 后重新 build + flash。
 5. **F030 的直刷/恢复限制**：`examples\stm32f030r8-blink` 请用默认 `-Method pio`；`-Method openocd`（CLI 直刷按 F103 硬编码）和 `-Method pyocd`（无 F030 目标）不适用。F030 备份恢复用 [backups/README.md](backups/README.md) §2 的显式探针 OpenOCD。
 6. **本机已有硬件/路径（2026-12-21 跨平台 CLI 测试 `detect`）**：`COM7`（ESP32 CP210x）、`COM8`（F030 ST-Link VCP）、两个 ST-Link（Nucleo + F103）；F103 CH340 当前未连接（接回后通常为 COM9，以 `detect` 为准）。ESP32 构建副本 `C:\mcu\esp32-blink` 保留。若板子拔掉，`detect` 中对应端口/探针会消失。
-7. **原生 Linux/macOS 全流程**：`mcu.py` 按 POSIX 路径实现，WSL 只验证了 `mcu.sh` 的 `help/doctor/detect`；Linux/macOS 上 PlatformIO 构建、ST-Link/串口权限、macOS 驱动仍需实机复核。Linux 串口权限（`dialout`/udev）和 macOS `/dev/cu.*` 驱动说明见 [cross-platform.md](docs/cross-platform.md)。
+7. **原生 Linux 与 macOS 剩余项**：macOS 已验证 STM32F103 + ST-Link V2 的构建、PlatformIO/直接 OpenOCD 烧录、SWD 运行证明和 `install-toolchain.sh`（见 [macos-stm32f103-verification.md](docs/evidence/macos-stm32f103-verification.md)），但 macOS 的串口/monitor（本机无 USB-UART）、ESP32、F030 未测。原生 Linux 完整流程仍未验证（仅 WSL 的 `help/doctor/detect`）。Linux 串口权限（`dialout`/udev）、macOS `/dev/cu.*` 驱动与可执行位说明见 [cross-platform.md](docs/cross-platform.md)。
 8. **公开仓库**：原始固件备份（`backups/*.bin`）被 `.gitignore` 排除；从 GitHub 克隆后没有这些备份文件，也不含 `.pio` 构建产物。
 
 相关：[docs/route.md](docs/route.md) · [docs/stm32f030.md](docs/stm32f030.md) · [docs/stm32.md](docs/stm32.md) · [docs/esp32.md](docs/esp32.md) · [docs/troubleshooting.md](docs/troubleshooting.md)

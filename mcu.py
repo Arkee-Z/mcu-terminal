@@ -219,6 +219,28 @@ def cmd_doctor(args) -> int:
     return 0
 
 
+def _is_virtual_serial_port(port: dict) -> bool:
+    """Return True for virtual/Bluetooth ports that are not USB-UART adapters.
+
+    macOS exposes many non-USB devices under /dev/cu.* (for example
+    cu.debug-console, Bluetooth ports and even some audio devices) with
+    hwid == "n/a"; listing those as serial targets is confusing and misleading.
+    Real USB-UART bridges expose a USB VID:PID in hwid.
+    """
+    hwid = str(port.get("hwid") or "").strip()
+    desc = str(port.get("description") or "").strip()
+    device = str(port.get("device") or "")
+    if not hwid or hwid.lower() in ("n/a", "unknown"):
+        return True
+    if "BTHENUM" in hwid.upper():
+        return True
+    if "bluetooth" in desc.lower() or "蓝牙" in desc:
+        return True
+    if re.match(r"^/dev/ttyS\d+$", device):
+        return True
+    return False
+
+
 def show_ports_and_probes(quiet: bool = False) -> None:
     print("==> Serial ports (USB/UART)")
     try:
@@ -229,29 +251,16 @@ def show_ports_and_probes(quiet: bool = False) -> None:
     if not ports:
         print("  No serial ports reported.")
     else:
-        usb = [
-            p
-            for p in ports
-            if "BTHENUM" not in p.get("hwid", "").upper()
-            and "bluetooth" not in p.get("description", "").lower()
-            and "蓝牙" not in p.get("description", "")
-            and not re.match(r"^/dev/ttyS\d+$", p.get("device", ""))
-        ]
-        bluetooth = [
-            p
-            for p in ports
-            if "BTHENUM" in p.get("hwid", "").upper()
-            or "bluetooth" in p.get("description", "").lower()
-            or "蓝牙" in p.get("description", "")
-        ]
+        usb = [p for p in ports if not _is_virtual_serial_port(p)]
+        skipped = [p for p in ports if _is_virtual_serial_port(p)]
         if not usb:
             print("  No USB/UART serial ports found.")
         for port in usb:
-            print(f"  {port['device']:<12} {port.get('description', '')}")
+            print(f"  {port['device']:<24} {port.get('description', '')}")
             if not quiet:
                 print(f"               {lib.port_hint(port)}")
-        if bluetooth:
-            print("  Skipped Bluetooth/virtual ports: " + ", ".join(p["device"] for p in bluetooth))
+        if skipped:
+            print("  Skipped Bluetooth/virtual ports: " + ", ".join(p["device"] for p in skipped))
 
     print("")
     print("==> Debug probes (pyOCD)")

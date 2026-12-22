@@ -1,4 +1,4 @@
-# 验证证据（2026-12-20 / 2026-12-21）
+# 验证证据（2026-12-20 / 2026-12-21 / 2026-12-22）
 
 这里保存本次纯终端路线验证的关键终端输出副本，便于对照 [../stm32f030.md](../stm32f030.md)、[../stm32.md](../stm32.md)、[../esp32.md](../esp32.md) 和 [../troubleshooting.md](../troubleshooting.md)。会话临时目录 `.tmp-work\`（原始日志、探针草稿与 PlatformIO 临时副本）不属于 kit 交付物；本目录保存精选证据副本。原始文件里的中文路径在 `cmd` 重定向日志中可能显示为 GBK 乱码，属显示问题，不影响工具结果。
 
@@ -90,6 +90,23 @@
 | `esp32-build-ninja-encoding.txt` | 上面 build.ninja 的编码检查输出（非 UTF-8，含 GBK 字节 `CE C4 B5 B5`） |
 | `esp32-check-build-ninja.py` | 编码检查脚本，可复跑：`python docs\evidence\esp32-check-build-ninja.py docs\evidence\esp32-trycompile-build.ninja` |
 | `esp32-minimal-cmake-ninja-repro.py` | 最小 CMake+Ninja 工程复现脚本（证明沙箱卡死与工程/中文路径无关） |
+
+## macOS（STM32F103 + ST-Link V2，2026-12-22）
+
+结论：macOS（Apple Silicon）上通过跨平台 `mcu.sh` / `mcu.py` 完成了 STM32F103 的构建、PlatformIO 上传、直接 OpenOCD 烧录和 SWD 运行证明；`install-toolchain.sh` 完整运行通过。本机没有 USB-UART，F103 串口/monitor 与 UART bootloader 未验证；ESP32/F030 未连接。完整记录见 [`macos-stm32f103-verification.md`](macos-stm32f103-verification.md)。
+
+| 文件 | 内容 |
+|---|---|
+| `macos-stm32f103-verification.md` | macOS 验证记录：环境、版本、执行步骤、端口过滤修复、可执行位问题、验证边界 |
+| `macos-doctor.log` | `./mcu.sh doctor`：macOS 27.2.1 arm64、Python 3.14.6、PlatformIO 6.2.0、OpenOCD、ST-Link；`Result: core tools are ready.` |
+| `macos-detect.log` | 修复后 `detect`：只有 ST-Link 探针，`/dev/cu.debug-console` 等虚拟/蓝牙端口被归入 skipped |
+| `macos-install-toolchain.log` | `./install-toolchain.sh`：5 个 env 均 `Already up-to-date`，doctor 通过 |
+| `macos-build-f103.log` | F103 增量构建：`[SUCCESS] Took 0.34 seconds`；RAM 116/20480 B、Flash 2156/65536 B |
+| `macos-flash-f103-platformio.log` | `./mcu.sh flash -Target stm32`：PlatformIO → ST-Link/OpenOCD，`** Verified OK **`、`** Resetting Target **`，复测 1.11 s |
+| `macos-flash-f103-openocd.log` | `-Method openocd -Firmware ...` 直刷：`STLINK V2J37S7`、`device id = 0x00006410`、`flash size = 64 KiB`、`Verified OK` |
+| `macos-swd-samples.log` | pyOCD 7 次 `read32 0x4001100C`：`0x00000000` / `0x00002000` 交替，内核 Running |
+
+macOS 上修复的问题：`detect` 原先会把 `hwid == n/a` 的 `/dev/cu.debug-console`、Bluetooth 端口和蓝牙音频设备列为 USB 串口；现在 `mcu.py` 会过滤为 skipped。另：当前工作区文件是从别处同步的拷贝，初始缺少可执行位，`chmod +x mcu.sh install-toolchain.sh ...` 后正常；Git 仓库中的脚本模式为 `100755`。
 
 ## 复现方式
 
