@@ -1,0 +1,36 @@
+esptool v5.7.0
+Serial port /dev/cu.usbserial-0001:
+Connecting......
+Connected to ESP32 on /dev/cu.usbserial-0001:
+Chip type:          ESP32-D0WD-V3 (revision v3.1)
+Features:           Wi-Fi, BT, Dual Core + LP Core, 240MHz, Vref calibration in eFuse, Coding Scheme None
+Crystal frequency:  40MHz
+MAC:                f4:2d:c9:71:3b:68
+
+Uploading stub flasher...
+Running stub flasher...
+Stub flasher running.
+Changing baud rate to 921600...
+Changed.
+
+Configuring flash size...
+Flash will be erased from 0x00000000 to 0x00057fff...
+Compressed 357120 bytes to 184577...
+Writing at 0x0001056c ━━╸                              8.9% 16.00kB/180.25kB [0s] 
+Writing at 0x0001c07e ━━━━━                           17.8% 32.00kB/180.25kB [0s] 
+Writing at 0x0002416b ━━━━━━━╸                        26.6% 48.00kB/180.25kB [1s] 
+Writing at 0x000295f7 ━━━━━━━━━━╸                     35.5% 64.00kB/180.25kB [1s] 
+Writing at 0x0002e8a9 ━━━━━━━━━━━━━                   44.4% 80.00kB/180.25kB [1s] 
+Writing at 0x00033e58 ━━━━━━━━━━━━━━━╸                53.3% 96.00kB/180.25kB [2s] 
+Writing at 0x00039f21 ━━━━━━━━━━━━━━━━━━╸             62.1% 112.00kB/180.25kB [2s] 
+Writing at 0x00042b8a ━━━━━━━━━━━━━━━━━━━━━           71.0% 128.00kB/180.25kB [2s] 
+Writing at 0x0004a3e7 ━━━━━━━━━━━━━━━━━━━━━━━╸        79.9% 144.00kB/180.25kB [2s] 
+Writing at 0x0004fcca ━━━━━━━━━━━━━━━━━━━━━━━━━━╸     88.8% 160.00kB/180.25kB [3s] 
+Writing at 0x000557df ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   97.6% 176.00kB/180.25kB [3s] 
+Writing at 0x00057300 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 180.25kB/180.25kB [3s] 
+Wrote 357120 bytes (184577 compressed) at 0x00000000 in 3.6 seconds (803.5 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Hard resetting via RTS pin...
+==> Flashing /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/esp32-blink/merged-arduino.bin to ESP32 at 0x0 on /dev/cu.usbserial-0001 (esptool)

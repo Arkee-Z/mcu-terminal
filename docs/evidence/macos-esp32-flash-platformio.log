@@ -1,0 +1,108 @@
+Processing esp32dev (platform: espressif32@9.0.0; board: esp32dev; framework: espidf)
+--------------------------------------------------------------------------------
+Tool Manager: Installing platformio/tool-mkspiffs @ ~2.230.0
+Downloading 0% 10% 20% 30%
+Unpacking 0% 10% 20% 30% 40%
+Tool Manager: tool-mkspiffs@2.230.0 has been installed!
+Tool Manager: Installing platformio/tool-mklittlefs @ ~1.203.0
+Downloading 0% 10% 20% 30%
+Unpacking 0% 10% 20%
+Tool Manager: tool-mklittlefs@1.203.210628 has been installed!
+Tool Manager: Installing platformio/tool-mkfatfs @ ~2.0.0
+Downloading 0% 10% 20%
+Unpacking 0% 10% 20%
+Tool Manager: tool-mkfatfs@2.0.1 has been installed!
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/esp32dev.html
+PLATFORM: Espressif 32 (9.0.0) > Espressif ESP32 Dev Module
+HARDWARE: ESP32 240MHz, 320KB RAM, 4MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-prog, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - framework-espidf @ 4.60101.0 (6.1.1) 
+ - tool-cmake @ 3.30.2 
+ - tool-esp-rom-elfs @ 0.0.1+20241011 
+ - tool-esptool @ 2.50400.0 (5.4.0) 
+ - tool-mkfatfs @ 2.0.1 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-mkspiffs @ 2.230.0 (2.30) 
+ - tool-ninja @ 1.13.2 
+ - tool-riscv32-esp-elf-gdb @ 12.1.0+20221002 
+ - tool-xtensa-esp-elf-gdb @ 12.1.0+20221002 
+ - toolchain-esp32ulp @ 1.23800.240113 (2.38.0) 
+ - toolchain-xtensa-esp-elf @ 15.2.0+20251204
+Reading CMake configuration...
+Warning! Flash memory size mismatch detected. Expected 4MB, found 2MB!
+Please select a proper value in your `sdkconfig.defaults` or via the `menuconfig` target!
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 0 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Retrieving maximum program size .pio/build/esp32dev/firmware.elf
+Checking size .pio/build/esp32dev/firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [          ]   4.2% (used 13692 bytes from 327680 bytes)
+Flash: [=         ]  14.1% (used 147405 bytes from 1048576 bytes)
+Configuring upload protocol...
+AVAILABLE: cmsis-dap, esp-bridge, esp-prog, espota, esptool, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa
+CURRENT: upload_protocol = esptool
+Looking for upload port...
+Using manually specified: /dev/cu.usbserial-0001
+Uploading .pio/build/esp32dev/firmware.bin
+esptool v5.4.0
+Serial port /dev/cu.usbserial-0001:
+Connecting................
+Connected to ESP32 on /dev/cu.usbserial-0001:
+Chip type:          ESP32-D0WD-V3 (revision v3.1)
+Features:           Wi-Fi, BT, Dual Core + LP Core, 240MHz, Vref calibration in eFuse, Coding Scheme None
+Crystal frequency:  40MHz
+MAC:                f4:2d:c9:71:3b:68
+
+Uploading stub flasher...
+Running stub flasher...
+Stub flasher running.
+Changing baud rate to 921600...
+Changed.
+
+Configuring flash size...
+
+Writing '/Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/esp32-blink/.pio/build/esp32dev/bootloader.bin' at 0x00001000...
+SHA digest in image updated.
+Flash will be erased from 0x00001000 to 0x00007fff...
+Compressed 25904 bytes to 16475...
+Writing at 0x000074ba ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╸  99.4% 16.00kB/16.09kB [0s] 
+Writing at 0x00007530 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 16.09kB/16.09kB [0s] 
+Wrote 25904 bytes (16475 compressed) at 0x00001000 in 0.5 seconds (409.5 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Writing '/Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/esp32-blink/.pio/build/esp32dev/partitions.bin' at 0x00008000...
+Flash will be erased from 0x00008000 to 0x00008fff...
+Compressed 3072 bytes to 103...
+Writing at 0x00008c00 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 103B/103B [0s] 
+Wrote 3072 bytes (103 compressed) at 0x00008000 in 0.0 seconds (580.4 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Writing '.pio/build/esp32dev/firmware.bin' at 0x00010000...
+Flash will be erased from 0x00010000 to 0x00034fff...
+Compressed 147840 bytes to 83917...
+Writing at 0x0001c01e ━━━━━╸                          19.5% 16.00kB/81.95kB [0s] 
+Writing at 0x00021fd6 ━━━━━━━━━━━╸                    39.0% 32.00kB/81.95kB [0s] 
+Writing at 0x00027845 ━━━━━━━━━━━━━━━━━╸              58.6% 48.00kB/81.95kB [0s] 
+Writing at 0x0002d23d ━━━━━━━━━━━━━━━━━━━━━━━         78.1% 64.00kB/81.95kB [0s] 
+Writing at 0x000332fa ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   97.6% 80.00kB/81.95kB [1s] 
+Writing at 0x00034180 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 81.95kB/81.95kB [1s] 
+Wrote 147840 bytes (83917 compressed) at 0x00010000 in 1.4 seconds (847.2 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Hard resetting via RTS pin...
+========================= [SUCCESS] Took 57.14 seconds =========================
+
+Environment    Status    Duration
+-------------  --------  ------------
+esp32dev       SUCCESS   00:00:57.139
+========================= 1 succeeded in 00:00:57.139 =========================
+==> Flashing esp32 with PlatformIO: /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/esp32-blink

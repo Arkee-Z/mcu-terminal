@@ -8,6 +8,7 @@
 > - **Arduino env 已验证（2026-12-21）**：`esp32dev-arduino` 的构建（34.11 s）、PlatformIO 上传（12.46 s）、串口、交互式 monitor、Arduino 合并镜像（含 `boot_app0.bin`）的 esptool 直刷均通过；完整记录见 [evidence/esp32-arduino-verification.md](evidence/esp32-arduino-verification.md)。
 > - **ESP-IDF 必须在普通 PowerShell（DSH 沙箱之外）中构建**：DSH workspace-write 沙箱会卡住 CMake/Ninja（见 §9.2）；Arduino env 用 SCons，本次在当前终端内构建成功（框架已装）。ESP-IDF 在普通 PowerShell 中已构建并烧录成功。
 > - **ESP-IDF 工程必须在纯 ASCII 路径构建**：本 kit 位于含中文的路径，CMake 会生成 GBK 编码的 `build.ninja`，PlatformIO 按严格 UTF-8 读取会报 `UnicodeDecodeError: ... 0xce ...`。本次验证使用 `C:\mcu\esp32-blink`（从 `examples\esp32-blink` 复制）；`mcu.ps1` 现在会快速拦截非 ASCII 的 ESP-IDF 工程路径并给出复制命令，详见 §9.1。Arduino env 不走 CMake，不受此路径问题影响。
+> - **macOS 跨平台实测（2026-12-22，Apple Silicon）**：`/dev/cu.usbserial-0001`（CP2102 `10C4:EA60`）；`./mcu.sh` 的 ESP-IDF 首次构建 169.80 s、PlatformIO 上传 57.14 s；Arduino 构建 5.18 s、上传 6.10 s；两个 env 的串口输出/monitor 与 `merged-idf.bin` / `merged-arduino.bin` 的 esptool 直刷均通过。记录见 [evidence/macos-esp32-verification.md](evidence/macos-esp32-verification.md)。
 
 ## 1. 环境与版本（本机实测）
 

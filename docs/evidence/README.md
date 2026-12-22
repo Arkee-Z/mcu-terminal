@@ -111,6 +111,25 @@
 
 macOS 上修复的问题：`detect` 原先会把 `hwid == n/a` 的 `/dev/cu.debug-console`、Bluetooth 端口和蓝牙音频设备列为 USB 串口；现在 `mcu.py` 会过滤为 skipped；USB-TTL 仍正常显示。另：当前工作区文件是从别处同步的拷贝，初始缺少可执行位，`chmod +x mcu.sh install-toolchain.sh ...` 后正常；Git 仓库中的脚本模式为 `100755`。USB-TTL 阶段发现本机 DTR 脉冲可复位进系统 bootloader（BOOT0=1），便于再次串口烧录；不同转接板接线不同。
 
+## macOS（ESP32，2026-12-22）
+
+结论：macOS（Apple Silicon）上通过跨平台 `mcu.sh` 完成了 ESP32 的 ESP-IDF 构建/上传/串口/monitor、Arduino env 构建/上传/串口/monitor，以及 `merged-idf.bin` / `merged-arduino.bin` 的 esptool 直刷。完整记录见 [`macos-esp32-verification.md`](macos-esp32-verification.md)。
+
+| 文件 | 内容 |
+|---|---|
+| `macos-esp32-verification.md` | macOS ESP32 验证记录：环境、构建/上传/串口/monitor、esptool 直刷、验证边界 |
+| `macos-detect-esp32.log` | `./mcu.sh detect`：识别 CP2102 `/dev/cu.usbserial-0001`；虚拟/蓝牙端口被跳过 |
+| `macos-esp32-build-idf.log` | ESP-IDF 首次构建：`[SUCCESS] Took 169.80 seconds`；RAM 13692/327680 B、Flash 147405/1048576 B |
+| `macos-esp32-flash-platformio.log` | ESP-IDF PlatformIO 上传：`Hash of data verified`、`Hard resetting via RTS pin...`，57.14 s |
+| `macos-esp32-serial-idf.log` | ESP-IDF 串口：ESP-IDF 6.1.1、chip rev v3.1、4MB、banner + `LED ON`/`LED OFF`（含原始 ROM 噪声） |
+| `macos-esp32-build-arduino.log` | Arduino env 构建：`[SUCCESS] Took 5.18 seconds`；RAM 23208/327680 B、Flash 287581/1310720 B |
+| `macos-esp32-flash-arduino.log` | Arduino env PlatformIO 上传：`Hash of data verified`，6.10 s |
+| `macos-esp32-serial-arduino.log` | Arduino 串口：`ESP32 Arduino blink: LED on GPIO2...` + `LED ON`/`LED OFF` |
+| `macos-esp32-esptool-merged-idf.log` | `merged-idf.bin`（213488 B）esptool 直刷 0x0：`Hash of data verified` |
+| `macos-esp32-esptool-merged-arduino.log` | `merged-arduino.bin`（357120 B）esptool 直刷 0x0：`Hash of data verified` |
+
+ESP-IDF 与 Arduino 两个 env 的交互式 monitor 均在 macOS 上验证；最后烧录的是 `merged-arduino.bin`，之后串口/monitor 正常。
+
 ## 复现方式
 
 ```powershell

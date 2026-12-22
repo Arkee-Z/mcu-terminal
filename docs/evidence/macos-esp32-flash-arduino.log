@@ -1,0 +1,103 @@
+Processing esp32dev-arduino (platform: espressif32@9.0.0; board: esp32dev; framework: arduino)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/esp32dev.html
+PLATFORM: Espressif 32 (9.0.0) > Espressif ESP32 Dev Module
+HARDWARE: ESP32 240MHz, 320KB RAM, 4MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-prog, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - framework-arduinoespressif32 @ 4.40000.0 (4.0.0) 
+ - framework-arduinoespressif32-esp32-libs @ 4.0.0 
+ - tool-esptool @ 2.50400.0 (5.4.0) 
+ - tool-mkfatfs @ 2.0.1 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-mkspiffs @ 2.230.0 (2.30) 
+ - tool-riscv32-esp-elf-gdb @ 12.1.0+20221002 
+ - tool-xtensa-esp-elf-gdb @ 12.1.0+20221002 
+ - toolchain-riscv32-esp @ 15.2.0+20251204 
+ - toolchain-xtensa-esp-elf @ 15.2.0+20251204
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 45 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Retrieving maximum program size .pio/build/esp32dev-arduino/firmware.elf
+Checking size .pio/build/esp32dev-arduino/firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [=         ]   7.1% (used 23208 bytes from 327680 bytes)
+Flash: [==        ]  21.9% (used 287581 bytes from 1310720 bytes)
+Configuring upload protocol...
+AVAILABLE: cmsis-dap, esp-bridge, esp-prog, espota, esptool, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa
+CURRENT: upload_protocol = esptool
+Looking for upload port...
+Using manually specified: /dev/cu.usbserial-0001
+Uploading .pio/build/esp32dev-arduino/firmware.bin
+esptool v5.4.0
+Serial port /dev/cu.usbserial-0001:
+Connecting.....
+Connected to ESP32 on /dev/cu.usbserial-0001:
+Chip type:          ESP32-D0WD-V3 (revision v3.1)
+Features:           Wi-Fi, BT, Dual Core + LP Core, 240MHz, Vref calibration in eFuse, Coding Scheme None
+Crystal frequency:  40MHz
+MAC:                f4:2d:c9:71:3b:68
+
+Uploading stub flasher...
+Running stub flasher...
+Stub flasher running.
+Changing baud rate to 921600...
+Changed.
+
+Configuring flash size...
+
+Writing '/Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/esp32-blink/.pio/build/esp32dev-arduino/bootloader.bin' at 0x00001000...
+SHA digest in image updated.
+Flash will be erased from 0x00001000 to 0x00006fff...
+Compressed 23584 bytes to 15191...
+Writing at 0x00006c20 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 14.83kB/14.83kB [0s] 
+Wrote 23584 bytes (15191 compressed) at 0x00001000 in 0.4 seconds (419.5 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Writing '/Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/esp32-blink/.pio/build/esp32dev-arduino/partitions.bin' at 0x00008000...
+Flash will be erased from 0x00008000 to 0x00008fff...
+Compressed 3072 bytes to 146...
+Writing at 0x00008c00 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 146B/146B [0s] 
+Wrote 3072 bytes (146 compressed) at 0x00008000 in 0.0 seconds (581.0 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Writing '/Users/arkee/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin' at 0x0000e000...
+Flash will be erased from 0x0000e000 to 0x0000ffff...
+Compressed 8192 bytes to 47...
+Writing at 0x00010000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 47B/47B [0s] 
+Wrote 8192 bytes (47 compressed) at 0x0000e000 in 0.0 seconds (3393.3 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Writing '.pio/build/esp32dev-arduino/firmware.bin' at 0x00010000...
+Flash will be erased from 0x00010000 to 0x00057fff...
+Compressed 291552 bytes to 168709...
+Writing at 0x0001be99 ━━╸                              9.7% 16.00kB/164.75kB [0s] 
+Writing at 0x00023e7b ━━━━━╸                          19.4% 32.00kB/164.75kB [0s] 
+Writing at 0x00029383 ━━━━━━━━╸                       29.1% 48.00kB/164.75kB [0s] 
+Writing at 0x0002e5ee ━━━━━━━━━━━╸                    38.8% 64.00kB/164.75kB [1s] 
+Writing at 0x00033aee ━━━━━━━━━━━━━━╸                 48.6% 80.00kB/164.75kB [1s] 
+Writing at 0x00039bd2 ━━━━━━━━━━━━━━━━━               58.3% 96.00kB/164.75kB [1s] 
+Writing at 0x000428d7 ━━━━━━━━━━━━━━━━━━━━            68.0% 112.00kB/164.75kB [1s] 
+Writing at 0x00049f09 ━━━━━━━━━━━━━━━━━━━━━━━         77.7% 128.00kB/164.75kB [2s] 
+Writing at 0x0004f99f ━━━━━━━━━━━━━━━━━━━━━━━━━━      87.4% 144.00kB/164.75kB [2s] 
+Writing at 0x0005554d ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   97.1% 160.00kB/164.75kB [2s] 
+Writing at 0x000572e0 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100.0% 164.75kB/164.75kB [2s] 
+Wrote 291552 bytes (168709 compressed) at 0x00010000 in 2.7 seconds (874.4 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Hard resetting via RTS pin...
+========================= [SUCCESS] Took 6.10 seconds =========================
+
+Environment       Status    Duration
+----------------  --------  ------------
+esp32dev-arduino  SUCCESS   00:00:06.101
+========================= 1 succeeded in 00:00:06.101 =========================
+==> Flashing esp32 with PlatformIO: /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/esp32-blink

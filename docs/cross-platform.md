@@ -189,9 +189,17 @@ USB-TTL（CH340，`/dev/cu.usbserial-10`，BOOT0=1）阶段：
 - 串口 115200 8N1 输出 `LED ON`/`LED OFF`；`./mcu.sh monitor -Target stm32 -Port /dev/cu.usbserial-10 -Baud 115200` 交互式通过。
 - 本机 DTR 脉冲可在 BOOT0=1 时复位进入系统 bootloader；其他转接板可能需要手动复位。
 
-未验证：ESP32/F030（未连接）、`-Method pyocd` 直刷、整片备份恢复。
+ESP32（CP2102，`/dev/cu.usbserial-0001`）阶段：
 
-完整记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)。
+- `./mcu.sh detect`：识别 CP2102 `/dev/cu.usbserial-0001`；虚拟端口仍被过滤。
+- ESP-IDF（默认 env）：`build -Target esp32` 首次 169.80 s；PlatformIO 上传 57.14 s；串口启动日志 + `LED ON`/`LED OFF`；交互式 monitor 通过。RAM 13692/327680 B、Flash 147405/1048576 B。
+- Arduino env：`build -Target esp32 -Env esp32dev-arduino` 5.18 s；上传 6.10 s；串口 banner + LED；交互式 monitor 通过。RAM 23208/327680 B、Flash 287581/1310720 B。
+- esptool 直刷：`merged-idf.bin`（213488 B）与 `merged-arduino.bin`（357120 B）在 0x0 均校验通过；日志见各 `macos-esp32-*.log`。
+- 本次 kit 路径是 ASCII，ESP-IDF 可直接在 kit 内构建；macOS 未测试非 ASCII 路径。
+
+完整记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md) 与 [evidence/macos-esp32-verification.md](evidence/macos-esp32-verification.md)。
+
+未验证：NUCLEO-F030R8（未连接）、`-Method pyocd` 直刷、整片备份恢复。
 
 ### Windows（2026-12-21）
 
@@ -204,4 +212,4 @@ USB-TTL（CH340，`/dev/cu.usbserial-10`，BOOT0=1）阶段：
 - `mcu.sh` 在 WSL（Arch Linux，Python 3.14，无 PlatformIO）验证 `help`、`doctor`、`detect` 与 F030 helper `--help`；WSL 未安装 PlatformIO，未做完整 Linux 构建/烧录。
 - 安装器：Windows 上执行 `install_toolchain.py --dry-run`、完整 `install_toolchain.py`（各 env 均 up-to-date，验收通过）和 `install-toolchain.cmd --dry-run`；WSL 上执行 `install-toolchain.sh --dry-run --skip-arduino`（因无 pip/PlatformIO，只验证了命令规划与 POSIX wrapper，未实际安装工具链）。
 
-**原生 Linux 的完整 build/flash/monitor 仍未验证**；macOS 已验证 STM32F103 的 ST-Link（build/flash/直接 OpenOCD/SWD）与 USB-TTL（UART bootloader/串口/monitor）两条路径及安装器，但 macOS 上的 ESP32、F030 仍未验证。Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。
+**原生 Linux 的完整 build/flash/monitor 仍未验证**；macOS 已验证 STM32F103 的 ST-Link（build/flash/直接 OpenOCD/SWD）与 USB-TTL（UART bootloader/串口/monitor）两条路径、ESP32（ESP-IDF/Arduino 构建/上传/串口/monitor 及 esptool 合并镜像直刷）和安装器；macOS 上仅 NUCLEO-F030R8 尚未验证。Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。

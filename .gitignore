@@ -7,6 +7,8 @@ __pycache__/
 .tmp-work/
 # PlatformIO state when running under a read-only ~/.platformio sandbox
 .pio-state/
+# ESP-IDF generated SDConfig (PlatformIO writes sdkconfig.<env>)
+examples/esp32-blink/sdkconfig.*
 # Raw vendor/demo firmware backups stay local (hashes are recorded in backups/SHA256SUMS.txt)
 backups/*.bin
 backups/*.hex
