@@ -1,6 +1,6 @@
 # 跨平台 CLI（Windows / Linux / macOS）
 
-本 kit 原有的 `mcu.cmd` / `mcu.ps1` 保持不动；新增一套 Python 3 CLI 和 POSIX 胶水，让同样的操作可以在 Linux/macOS 的 shell 里完成。
+本 kit 原有的 `mcu.cmd` / `mcu.ps1` 保持不动；新增一套 Python 3 CLI 和 POSIX 胶水，让同样的操作可以在 Linux/macOS 的 shell 里完成。macOS 的实测汇总、端口和 ST-Link V2-1 自动修复见 [macos.md](macos.md)。
 
 ## 新增文件
 

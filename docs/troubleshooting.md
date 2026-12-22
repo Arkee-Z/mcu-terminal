@@ -1,4 +1,4 @@
-# 故障排查（Windows / PowerShell；跨平台 CLI 见 [cross-platform.md](cross-platform.md)）
+# 故障排查（Windows / PowerShell；跨平台 CLI 见 [cross-platform.md](cross-platform.md)；macOS 见 [macos.md](macos.md)）
 
 先跑这两条，把输出留着再往下查：
 
@@ -11,7 +11,9 @@
 
 下文命令都在 kit 根目录执行，`COMx` 换成 `detect` 里实际看到的 USB-UART 口。平台/接线细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；学习顺序见 [route.md](route.md)。Linux/macOS 端口名与 `mcu.py` 用法见 [cross-platform.md](cross-platform.md)。
 
-## 本机基线（写文档时实测）
+> **macOS 快速排查**：端口是 `/dev/cu.*`；`detect` 会过滤 `hwid == n/a` 的虚拟/蓝牙端口；ST-Link V2-1 若出现“USB 能看到 0483:374b 但没有 VCP/没有探针”，`mcu.py` 会自动设置 USB configuration（`NOTE: macOS ST-Link USB configuration was unset; re-enabled it.`）。完整说明、可执行位、已测试矩阵和已知限制见 [macos.md](macos.md)。
+
+## 本机基线（Windows，写文档时实测）
 
 - 系统：Windows PowerShell 5.1；`Get-ExecutionPolicy -List` 全部 `Undefined`（默认 Restricted），`.\mcu.ps1` 会被拦，`.\mcu.cmd` 正常。
 - 工具：Python 3.15.2（`C:\Python315\python.exe`）、PlatformIO Core 6.2.0、esptool 5.7.0、pyOCD 0.47.0 + prettytable 3.19.0、OpenOCD（PlatformIO 自带的 tool-openocd）。

@@ -2,7 +2,7 @@
 
 不装 IDE。改代码、构建、烧录、看串口都在终端里完成：Windows 用 PowerShell（`mcu.cmd` / `mcu.ps1`），Windows/Linux/macOS 用跨平台 `mcu.py`（Linux/macOS 可 `./mcu.sh`）。
 
-本文件只回答"按什么顺序学、每阶段做什么、怎么算学会"；板子引脚、框架 API 和实测细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；报错先查 [troubleshooting.md](troubleshooting.md)。跨平台 CLI（Windows/Linux/macOS）见 [cross-platform.md](cross-platform.md)；macOS 上 STM32F103（ST-Link V2/USB-TTL）、ESP32 与 NUCLEO-F030R8 的实测记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)、[evidence/macos-esp32-verification.md](evidence/macos-esp32-verification.md)、[evidence/macos-f030-verification.md](evidence/macos-f030-verification.md)。
+本文件只回答"按什么顺序学、每阶段做什么、怎么算学会"；板子引脚、框架 API 和实测细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；报错先查 [troubleshooting.md](troubleshooting.md)。跨平台 CLI（Windows/Linux/macOS）见 [cross-platform.md](cross-platform.md)；**macOS 实测汇总**（三块板子、ST-Link V2-1 自动修复、限制）见 [macos.md](macos.md)，逐条记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)、[evidence/macos-esp32-verification.md](evidence/macos-esp32-verification.md)、[evidence/macos-f030-verification.md](evidence/macos-f030-verification.md)。
 
 ## 先确认手上的硬件
 
@@ -13,6 +13,8 @@
 | ESP32（ESP32-D0WD-V3，4MB Flash） | 已接 USB-UART（**COM7**，CP210x `10C4:EA60`），可实机烧录 | USB-UART：`flash -Target esp32 -Port COM7` | 同一个 USB-UART 口（COM7） | 示例工程 `examples\esp32-blink` 含 `esp32dev`（ESP-IDF，默认）与 `esp32dev-arduino`（Arduino）两个 env；**两个 env 的构建/PlatformIO 上传/串口/monitor/合并镜像直刷均已实机验证**（ESP-IDF 在普通 PowerShell + ASCII 副本；Arduino 用 SCons，2026-12-21 在当前终端验证）。Arduino 框架已安装；平台还声明了非必需的 933MB riscv32 工具链，本机验证时跳过。见 [esp32.md](esp32.md)、[evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)、[evidence/esp32-arduino-verification.md](evidence/esp32-arduino-verification.md) |
 
 2026-12-21 **跨平台 CLI 测试**时 `detect` 显示 **COM7**（ESP32 CP210x）、**COM8**（F030 ST-Link VCP）、两个 ST-Link（Nucleo `NUCLEO-F030R8` + F103 独立 ST-Link），以及蓝牙 COM3–COM6（跳过）；F103 CH340 当时未连接（此前 F103 串口验证时曾是 **COM9**）。换机器/插拔后以 `detect` 为准；ESP32 CPU 是 ESP32-D0WD-V3 rev3.1，MAC `f4:2d:c9:71:3b:68`；F030 探针唯一 ID `066CFF343339415043225136`。
+
+> 上表和这段是 **Windows 2026-12-21 快照**；macOS 上的端口名不同（`/dev/cu.usbmodem*`、`/dev/cu.usbserial-*`），最新验证流程与端口见 [macos.md](macos.md)。
 
 ## 先记住这些命令
 
