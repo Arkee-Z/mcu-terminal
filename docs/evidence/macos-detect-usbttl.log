@@ -1,0 +1,9 @@
+==> Serial ports (USB/UART)
+  /dev/cu.usbserial-10     USB Serial
+               CH340/CH341 USB-UART bridge (common on ESP32 and some STM32 boards).
+  Skipped Bluetooth/virtual ports: /dev/cu.debug-console, /dev/cu.Bluetooth-Incoming-Port, /dev/cu.EDIFIERLolliANC, /dev/cu.EDIFIERLolliPods2022, /dev/cu.EDIFIERLolliANC3
+
+==> Debug probes (pyOCD)
+  No debug probes found (pyOCD).
+
+  ESP32 flash needs a serial port (-Port); STM32 ST-Link flash needs no port.

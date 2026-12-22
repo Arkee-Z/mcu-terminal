@@ -181,7 +181,15 @@ Windows 上原有命令保持不变：
 - `./mcu.sh flash -Target stm32 -Method openocd -Firmware ...`：通过；`STLINK V2J37S7`、`device id = 0x00006410`、`flash size = 64 KiB`。
 - `python3 tools/pyocd_shim.py commander ... read32 0x4001100C`：7 次读数在 `0x00000000` / `0x00002000` 交替，证明 blink 在运行。
 - `./install-toolchain.sh`：退出码 0，各 env 均 up-to-date，doctor 通过。
-- 未验证：F103 串口/monitor（本机无 USB-UART）、F103 UART bootloader、ESP32/F030（未连接）、`-Method pyocd` 直刷。
+
+USB-TTL（CH340，`/dev/cu.usbserial-10`，BOOT0=1）阶段：
+
+- `./mcu.sh detect`：正确识别 `/dev/cu.usbserial-10`；虚拟端口仍被过滤。
+- `./mcu.sh flash -Target stm32 -Env f103-serial -Port /dev/cu.usbserial-10`：stm32flash 0.7 通过 `serial_posix` 烧录，首次 2.61 s、捕获复测 1.40 s；`Device ID: 0x0410`、`Wrote address 0x08000980 (100.00%) Done.`、`Starting execution`。
+- 串口 115200 8N1 输出 `LED ON`/`LED OFF`；`./mcu.sh monitor -Target stm32 -Port /dev/cu.usbserial-10 -Baud 115200` 交互式通过。
+- 本机 DTR 脉冲可在 BOOT0=1 时复位进入系统 bootloader；其他转接板可能需要手动复位。
+
+未验证：ESP32/F030（未连接）、`-Method pyocd` 直刷、整片备份恢复。
 
 完整记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)。
 
@@ -196,4 +204,4 @@ Windows 上原有命令保持不变：
 - `mcu.sh` 在 WSL（Arch Linux，Python 3.14，无 PlatformIO）验证 `help`、`doctor`、`detect` 与 F030 helper `--help`；WSL 未安装 PlatformIO，未做完整 Linux 构建/烧录。
 - 安装器：Windows 上执行 `install_toolchain.py --dry-run`、完整 `install_toolchain.py`（各 env 均 up-to-date，验收通过）和 `install-toolchain.cmd --dry-run`；WSL 上执行 `install-toolchain.sh --dry-run --skip-arduino`（因无 pip/PlatformIO，只验证了命令规划与 POSIX wrapper，未实际安装工具链）。
 
-**原生 Linux 的完整 build/flash/monitor 仍未验证**；macOS 已验证 STM32F103 + ST-Link V2 的 build/flash/直接 OpenOCD/SWD 与安装器，但 macOS 上的串口/monitor、ESP32、F030 仍未验证。Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。
+**原生 Linux 的完整 build/flash/monitor 仍未验证**；macOS 已验证 STM32F103 的 ST-Link（build/flash/直接 OpenOCD/SWD）与 USB-TTL（UART bootloader/串口/monitor）两条路径及安装器，但 macOS 上的 ESP32、F030 仍未验证。Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。

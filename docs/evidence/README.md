@@ -91,9 +91,9 @@
 | `esp32-check-build-ninja.py` | 编码检查脚本，可复跑：`python docs\evidence\esp32-check-build-ninja.py docs\evidence\esp32-trycompile-build.ninja` |
 | `esp32-minimal-cmake-ninja-repro.py` | 最小 CMake+Ninja 工程复现脚本（证明沙箱卡死与工程/中文路径无关） |
 
-## macOS（STM32F103 + ST-Link V2，2026-12-22）
+## macOS（STM32F103 + ST-Link V2 / USB-TTL，2026-12-22）
 
-结论：macOS（Apple Silicon）上通过跨平台 `mcu.sh` / `mcu.py` 完成了 STM32F103 的构建、PlatformIO 上传、直接 OpenOCD 烧录和 SWD 运行证明；`install-toolchain.sh` 完整运行通过。本机没有 USB-UART，F103 串口/monitor 与 UART bootloader 未验证；ESP32/F030 未连接。完整记录见 [`macos-stm32f103-verification.md`](macos-stm32f103-verification.md)。
+结论：macOS（Apple Silicon）上通过跨平台 `mcu.sh` / `mcu.py` 完成了 STM32F103 的构建、PlatformIO 上传、直接 OpenOCD 烧录和 SWD 运行证明；另用 USB-TTL（CH340 `/dev/cu.usbserial-10`，BOOT0=1）验证了 UART bootloader 串口烧录、串口输出和交互式 monitor；`install-toolchain.sh` 完整运行通过。ESP32/F030 未连接，未做 macOS 实测。完整记录见 [`macos-stm32f103-verification.md`](macos-stm32f103-verification.md)。
 
 | 文件 | 内容 |
 |---|---|
@@ -105,8 +105,11 @@
 | `macos-flash-f103-platformio.log` | `./mcu.sh flash -Target stm32`：PlatformIO → ST-Link/OpenOCD，`** Verified OK **`、`** Resetting Target **`，复测 1.11 s |
 | `macos-flash-f103-openocd.log` | `-Method openocd -Firmware ...` 直刷：`STLINK V2J37S7`、`device id = 0x00006410`、`flash size = 64 KiB`、`Verified OK` |
 | `macos-swd-samples.log` | pyOCD 7 次 `read32 0x4001100C`：`0x00000000` / `0x00002000` 交替，内核 Running |
+| `macos-flash-f103-uart.log` | USB-TTL `/dev/cu.usbserial-10` + `-Env f103-serial`（BOOT0=1）：stm32flash `Device ID: 0x0410`、`Wrote address 0x08000980 (100.00%) Done.`、`Starting execution`、`SUCCESS`（捕获复测 1.40 s） |
+| `macos-f103-uart-serial.log` | USB-TTL 115200 8N1 串口输出：连续 `LED ON`/`LED OFF`（各 3 次）；`monitor -Target stm32 -Port /dev/cu.usbserial-10` 交互式验证通过 |
+| `macos-detect-usbttl.log` | USB-TTL 阶段 `detect`：识别 `/dev/cu.usbserial-10`（CH340），无 ST-Link 探针；虚拟/蓝牙端口被跳过 |
 
-macOS 上修复的问题：`detect` 原先会把 `hwid == n/a` 的 `/dev/cu.debug-console`、Bluetooth 端口和蓝牙音频设备列为 USB 串口；现在 `mcu.py` 会过滤为 skipped。另：当前工作区文件是从别处同步的拷贝，初始缺少可执行位，`chmod +x mcu.sh install-toolchain.sh ...` 后正常；Git 仓库中的脚本模式为 `100755`。
+macOS 上修复的问题：`detect` 原先会把 `hwid == n/a` 的 `/dev/cu.debug-console`、Bluetooth 端口和蓝牙音频设备列为 USB 串口；现在 `mcu.py` 会过滤为 skipped；USB-TTL 仍正常显示。另：当前工作区文件是从别处同步的拷贝，初始缺少可执行位，`chmod +x mcu.sh install-toolchain.sh ...` 后正常；Git 仓库中的脚本模式为 `100755`。USB-TTL 阶段发现本机 DTR 脉冲可复位进系统 bootloader（BOOT0=1），便于再次串口烧录；不同转接板接线不同。
 
 ## 复现方式
 

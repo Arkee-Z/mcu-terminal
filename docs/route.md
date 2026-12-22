@@ -2,7 +2,7 @@
 
 不装 IDE。改代码、构建、烧录、看串口都在终端里完成：Windows 用 PowerShell（`mcu.cmd` / `mcu.ps1`），Windows/Linux/macOS 用跨平台 `mcu.py`（Linux/macOS 可 `./mcu.sh`）。
 
-本文件只回答"按什么顺序学、每阶段做什么、怎么算学会"；板子引脚、框架 API 和实测细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；报错先查 [troubleshooting.md](troubleshooting.md)。跨平台 CLI（Windows/Linux/macOS）见 [cross-platform.md](cross-platform.md)；macOS 上 STM32F103 + ST-Link V2 的实测记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)。
+本文件只回答"按什么顺序学、每阶段做什么、怎么算学会"；板子引脚、框架 API 和实测细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；报错先查 [troubleshooting.md](troubleshooting.md)。跨平台 CLI（Windows/Linux/macOS）见 [cross-platform.md](cross-platform.md)；macOS 上 STM32F103 的 ST-Link V2 与 USB-TTL 实测记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)。
 
 ## 先确认手上的硬件
 

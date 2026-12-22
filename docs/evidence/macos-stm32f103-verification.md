@@ -1,13 +1,13 @@
-# macOS 兼容性验证：STM32F103 + ST-Link V2（2026-12-22）
+# macOS 兼容性验证：STM32F103 + ST-Link V2 / USB-TTL（2026-12-22）
 
 ## 结论
 
-在 macOS（Apple Silicon）上，使用跨平台 CLI `mcu.py` / `mcu.sh`，通过独立
-**ST-Link V2** 对 STM32F103 完成了：工具链自检、构建、PlatformIO 上传、
-直接 OpenOCD 烧录、以及 SWD 运行证明。`install-toolchain.sh` 也已在本机完整运行通过。
+在 macOS（Apple Silicon）上，使用跨平台 CLI `mcu.py` / `mcu.sh` 验证了 STM32F103 的两条路径：
 
-本机没有连接 USB-UART（ST-Link V2 适配器没有虚拟串口），因此 **F103 串口输出 /
-`monitor` 未在 macOS 上验证**；ESP32 和 NUCLEO-F030R8 当时也未连接，未做 macOS 实测。
+- **ST-Link V2 路线**：工具链自检、构建、PlatformIO 上传、直接 OpenOCD 烧录、SWD 运行证明；
+- **USB-TTL + UART bootloader 路线**（BOOT0=1）：`stm32flash` 串口烧录、串口输出、交互式 `monitor`。
+
+`install-toolchain.sh` 也已在本机完整运行通过。ESP32 和 NUCLEO-F030R8 当时未连接，未做 macOS 实测。
 
 ## 环境
 
@@ -20,9 +20,12 @@
   - `toolchain-gccarmnoneeabi` 1.70201.0
   - `tool-openocd` 3.1200.7（首次上传时由 PlatformIO 自动安装）
   - `pyocd` 0.47.0（经 `tools/pyocd_shim.py`）、`esptool` 5.7.0、`pyserial` 3.5
-- 硬件：独立 ST-Link V2（`0483:3748`，OpenOCD 显示 `STLINK V2J37S7`，
+- 硬件（ST-Link 阶段）：独立 ST-Link V2（`0483:3748`，OpenOCD 显示 `STLINK V2J37S7`，
   唯一 ID `37FF71064E57343676BF1443`）→ STM32F103；`device id = 0x00006410`，
-  Flash 64 KiB；PC13 LED。没有连接 USB-UART。
+  Flash 64 KiB；PC13 LED。
+- 硬件（USB-TTL 阶段）：CH340 USB-TTL（`1A86:7523`，macOS 枚举为
+  `/dev/cu.usbserial-10`）接 STM32F103 的 USART1（PA9/PA10），`BOOT0=1`；
+  此阶段 `detect` 中未检测到 ST-Link（探针可能已拔掉）。
 
 ## 结果
 
@@ -30,7 +33,7 @@
 
 - `./mcu.sh doctor`：PlatformIO、esptool、pyOCD、pyserial、OpenOCD 均为 OK；
   OpenOCD 路径为 `~/.platformio/packages/tool-openocd/bin/openocd`；`Result: core tools are ready.`。
-- `./mcu.sh detect`：识别到 ST-Link `37FF71064E57343676BF1443`；没有 USB-UART。
+- `./mcu.sh detect`：识别到 ST-Link `37FF71064E57343676BF1443`；该 ST-Link 阶段没有 USB-UART（USB-TTL 阶段见后文）。
 - **macOS 端口过滤修复**：修复前 `detect` 会把
   `/dev/cu.debug-console`、`/dev/cu.Bluetooth-Incoming-Port` 和几个蓝牙音频设备
   （`hwid == n/a`）当成 USB 串口列出。`mcu.py` 现在把 `hwid` 为空/`n/a` 的虚拟端口归入
@@ -88,6 +91,36 @@ python3 tools/pyocd_shim.py commander -t stm32f103rc -M attach -c "go" \
 说明 PC13 LED 在按 500 ms 翻转、固件正在运行。日志：
 [`macos-swd-samples.log`](macos-swd-samples.log)。
 
+### USB-TTL + UART bootloader（BOOT0=1，2026-12-22 后续）
+
+USB-TTL（CH340）接入、BOOT0=1 后：
+
+```sh
+./mcu.sh detect
+# /dev/cu.usbserial-10  USB Serial；ST-Link 未连接
+
+./mcu.sh flash -Target stm32 -Env f103-serial -Port /dev/cu.usbserial-10
+```
+
+- `detect` 正确识别 `/dev/cu.usbserial-10`（`hwid` 为 `USB VID:PID=1A86:7523`）；macOS 虚拟/蓝牙端口被过滤。
+- 串口烧录：`FLASH_EXIT=0`，PlatformIO/stm32flash 0.7 走 `Interface serial_posix: 115200 8E1`；
+  `Device ID: 0x0410 (STM32F10xxx Medium-density)`；`Wrote address 0x08000980 (100.00%) Done.`；
+  `Starting execution at address 0x08000000... done.`；首次 2.61 s，捕获日志的复测 1.40 s。
+  日志：[`macos-flash-f103-uart.log`](macos-flash-f103-uart.log)。
+- 重新进入 bootloader：本机 USB-TTL 的 DTR 脉冲（BOOT0=1 时）可复位进系统 bootloader，
+  然后可再次 `flash -Env f103-serial`；不同转接板接线不同，必要时手动按复位。
+- 串口输出：app 由 `stm32flash -g` 启动后，`/dev/cu.usbserial-10` 115200 8N1 输出连续
+  `LED ON`/`LED OFF`（3 次 ON、3 次 OFF 捕获）。日志：
+  [`macos-f103-uart-serial.log`](macos-f103-uart-serial.log)。
+- 交互式 monitor：
+
+  ```sh
+  ./mcu.sh monitor -Target stm32 -Port /dev/cu.usbserial-10 -Baud 115200
+  ```
+
+  实测输出连续 `LED ON`/`LED OFF`，`Ctrl+C` 可退出；banner 只在 app 启动瞬间打印，打开 monitor 较晚会只看到 LED 行。
+- 注意：BOOT0=1 时按复位/重新上电会再次进入系统 bootloader，不会自动运行 app；要正常上电运行请把 BOOT0 切回 0。
+
 ### 工具链安装器
 
 ```sh
@@ -100,7 +133,7 @@ python3 tools/pyocd_shim.py commander -t stm32f103rc -M attach -c "go" \
 ## 验证边界
 
 - ✅ macOS + ST-Link V2 + STM32F103：构建、PlatformIO 上传、直接 OpenOCD、SWD 运行证明。
-- ✅ macOS：`mcu.sh`、`mcu.py doctor/detect/build/flash`、`install-toolchain.sh`。
-- ⛔ macOS 未验证：F103 串口 / `monitor`（无 USB-UART）、F103 UART bootloader（无 CH340）、
-  ESP32（未连接）、NUCLEO-F030R8（未连接）、`-Method pyocd` 直刷。
+- ✅ macOS + USB-TTL（CH340，BOOT0=1）+ STM32F103：UART bootloader 烧录、串口输出、交互式 monitor。
+- ✅ macOS：`mcu.sh`、`mcu.py doctor/detect/build/flash/monitor`、`install-toolchain.sh`。
+- ⛔ macOS 未验证：ESP32（未连接）、NUCLEO-F030R8（未连接）、`-Method pyocd` 直刷、整片备份恢复。
 - 原生 Linux 完整 flow 仍未验证（此前只有 WSL 的 `help/doctor/detect`）。
