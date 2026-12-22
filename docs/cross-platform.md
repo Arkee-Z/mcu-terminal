@@ -53,6 +53,7 @@ install-toolchain.cmd
 - PlatformIO Core：`python -m pip install -U platformio`（或已有 `pio` 命令）
 - `pyserial`：`detect`/串口提示需要；`python -m pip install -U pyserial`
 - 可选：`esptool`（`-Method esptool` 直刷）、`pyocd`（探针列表 / pyOCD 备用）、OpenOCD（ST-Link 烧录；PlatformIO 的 `tool-openocd` 包通常随 STM32 env 安装，也可系统安装）
+- macOS 的 ST-Link V2-1 USB configuration 自动修复使用 `pyusb`；它通常随 `pyocd` 一起安装
 
 CLI 和安装脚本不需要 PowerShell。
 
@@ -197,9 +198,18 @@ ESP32（CP2102，`/dev/cu.usbserial-0001`）阶段：
 - esptool 直刷：`merged-idf.bin`（213488 B）与 `merged-arduino.bin`（357120 B）在 0x0 均校验通过；日志见各 `macos-esp32-*.log`。
 - 本次 kit 路径是 ASCII，ESP-IDF 可直接在 kit 内构建；macOS 未测试非 ASCII 路径。
 
-完整记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md) 与 [evidence/macos-esp32-verification.md](evidence/macos-esp32-verification.md)。
+NUCLEO-F030R8（板载 ST-Link V2-1，`/dev/cu.usbmodem103`）阶段：
 
-未验证：NUCLEO-F030R8（未连接）、`-Method pyocd` 直刷、整片备份恢复。
+- **macOS ST-Link V2-1 USB configuration 问题**：刚接入时 ioreg 能看到 `0483:374b`，但没有 VCP/探针，pyusb 报 `Configuration not set`，OpenOCD 报 `claim interface failed`；对未配置的 ST-Link 执行 `set_configuration(0)` → `set_configuration(1)` 后，VCP 和探针出现。已在 `tools/mcu_lib.py` 加入 `ensure_macos_stlink_usb_configuration()` 自动修复，并在 `mcu.py` 的 detect/flash/monitor 和 F030 helper 中调用。
+- `./mcu.sh detect`：自动修复后显示 `/dev/cu.usbmodem103` + `NUCLEO-F030R8` 探针；人为清除 configuration 后复测，一次 `detect` 内恢复，日志 `macos-stlink-auto-repair.log`。
+- `./mcu.sh build -Target stm32 -Project examples/stm32f030r8-blink`：1.84 s；RAM 180/8192 B、Flash 3100/65536 B。
+- `./mcu.sh flash -Target stm32 -Project examples/stm32f030r8-blink`：跨平台 Python/OpenOCD helper 自动选中 ST-Link `066C...`，`device id = 0x20006440`、`flash size = 64 KiB`、`** Verified OK **`；不调用 Windows PowerShell upload_command。
+- VCP 串口 115200 输出 banner + `LED ON`/`LED OFF`；交互式 `monitor` 通过。
+- 已知社区报告 macOS Tahoe / Apple Silicon 的 USB-C 与 ST-Link V2-1 可能存在枚举不稳定；如反复出现，可尝试经 USB 2.0 hub + USB-C→USB-A 转接（本机未验证）。
+
+完整记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)、[evidence/macos-esp32-verification.md](evidence/macos-esp32-verification.md) 与 [evidence/macos-f030-verification.md](evidence/macos-f030-verification.md)。
+
+未验证：`-Method pyocd` 直刷、F030 备份恢复、USB 2.0 hub 规避方案。
 
 ### Windows（2026-12-21）
 
@@ -212,4 +222,4 @@ ESP32（CP2102，`/dev/cu.usbserial-0001`）阶段：
 - `mcu.sh` 在 WSL（Arch Linux，Python 3.14，无 PlatformIO）验证 `help`、`doctor`、`detect` 与 F030 helper `--help`；WSL 未安装 PlatformIO，未做完整 Linux 构建/烧录。
 - 安装器：Windows 上执行 `install_toolchain.py --dry-run`、完整 `install_toolchain.py`（各 env 均 up-to-date，验收通过）和 `install-toolchain.cmd --dry-run`；WSL 上执行 `install-toolchain.sh --dry-run --skip-arduino`（因无 pip/PlatformIO，只验证了命令规划与 POSIX wrapper，未实际安装工具链）。
 
-**原生 Linux 的完整 build/flash/monitor 仍未验证**；macOS 已验证 STM32F103 的 ST-Link（build/flash/直接 OpenOCD/SWD）与 USB-TTL（UART bootloader/串口/monitor）两条路径、ESP32（ESP-IDF/Arduino 构建/上传/串口/monitor 及 esptool 合并镜像直刷）和安装器；macOS 上仅 NUCLEO-F030R8 尚未验证。Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。
+**原生 Linux 的完整 build/flash/monitor 仍未验证**；macOS 已验证 STM32F103 的 ST-Link（build/flash/直接 OpenOCD/SWD）与 USB-TTL（UART bootloader/串口/monitor）两条路径、ESP32（ESP-IDF/Arduino 构建/上传/串口/monitor 及 esptool 合并镜像直刷）、NUCLEO-F030R8（构建/自动选探针烧录/串口/monitor）和安装器。Linux/macOS 首次使用仍需安装工具链并确认 udev/串口权限。

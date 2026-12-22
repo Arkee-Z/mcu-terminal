@@ -242,6 +242,8 @@ def _is_virtual_serial_port(port: dict) -> bool:
 
 
 def show_ports_and_probes(quiet: bool = False) -> None:
+    # On macOS an unconfigured ST-Link V2-1 hides both its VCP and probe.
+    lib.ensure_macos_stlink_usb_configuration()
     print("==> Serial ports (USB/UART)")
     try:
         ports = lib.serial_ports()
@@ -310,6 +312,7 @@ def cmd_clean(args) -> int:
 
 def cmd_monitor(args) -> int:
     ensure_sandbox()
+    lib.ensure_macos_stlink_usb_configuration()
     project, _sections, _env = resolve_project(args.target, args)
     cmd = pio_command() + ["device", "monitor", "-d", str(project), "-b", str(args.baud)]
     if args.env:
@@ -348,6 +351,7 @@ def _validate_firmware(args, project: Path, sections: dict, env: Optional[str]) 
 
 def cmd_flash(args) -> int:
     ensure_sandbox()
+    lib.ensure_macos_stlink_usb_configuration()
     project, sections, env = resolve_project(args.target, args)
     if not args.method:
         args.method = ("esptool" if args.target == "esp32" else "openocd") if args.firmware else "pio"

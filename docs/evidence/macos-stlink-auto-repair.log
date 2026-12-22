@@ -1,0 +1,13 @@
+NOTE: macOS ST-Link USB configuration was unset; re-enabled it.
+==> Serial ports (USB/UART)
+  /dev/cu.usbmodem103      STM32 STLink
+               ST-Link/ST device (may expose a virtual COM port).
+  Skipped Bluetooth/virtual ports: /dev/cu.debug-console, /dev/cu.Bluetooth-Incoming-Port, /dev/cu.EDIFIERLolliANC, /dev/cu.EDIFIERLolliPods2022, /dev/cu.EDIFIERLolliANC3
+
+==> Debug probes (pyOCD)
+    #   Probe/Board     Unique ID                  Target           
+  ------------------------------------------------------------------
+    0   STM32 STLink    066CFF343339415043225136   ✖︎ stm32f030r8tx  
+        NUCLEO-F030R8                                               
+
+  ESP32 flash needs a serial port (-Port); STM32 ST-Link flash needs no port.

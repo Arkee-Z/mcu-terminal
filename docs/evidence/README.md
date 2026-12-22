@@ -130,6 +130,23 @@ macOS 上修复的问题：`detect` 原先会把 `hwid == n/a` 的 `/dev/cu.debu
 
 ESP-IDF 与 Arduino 两个 env 的交互式 monitor 均在 macOS 上验证；最后烧录的是 `merged-arduino.bin`，之后串口/monitor 正常。
 
+## macOS（NUCLEO-F030R8，2026-12-22）
+
+结论：macOS（Apple Silicon）上通过跨平台 `mcu.sh` 完成了 NUCLEO-F030R8 的构建、跨平台 Python/OpenOCD helper 烧录（自动选中板载 ST-Link V2-1，`Verified OK`）、VCP 串口与交互式 monitor。验证中发现并修复了 macOS 上 ST-Link V2-1 的 USB configuration 未设置问题（见 [`macos-f030-verification.md`](macos-f030-verification.md)）。
+
+| 文件 | 内容 |
+|---|---|
+| `macos-f030-verification.md` | macOS F030 验证记录：环境、USB configuration 问题与自动修复、构建/烧录/串口/monitor、验证边界 |
+| `macos-stlink-auto-repair.log` | 人为清除 ST-Link USB configuration 后运行 `./mcu.sh detect`：打印 NOTE 并恢复 `/dev/cu.usbmodem103` + NUCLEO-F030R8 探针 |
+| `macos-f030-detect.log` | 正常 `detect`：VCP `/dev/cu.usbmodem103`、NUCLEO-F030R8 探针 |
+| `macos-f030-build.log` | F030 构建：`[SUCCESS] Took 1.84 seconds`；RAM 180/8192 B、Flash 3100/65536 B |
+| `macos-f030-flash.log` | `./mcu.sh flash -Target stm32 -Project examples/stm32f030r8-blink`：自动选中 ST-Link `066C...`，OpenOCD `board/st_nucleo_f0.cfg`，`Verified OK`、`Resetting Target` |
+| `macos-f030-flash-autorepair.log` | 人为清除 ST-Link USB configuration 后执行 `./mcu.sh flash -Target stm32 -Project examples/stm32f030r8-blink`：打印 NOTE，自动恢复 configuration 并完成 `Verified OK` 烧录 |
+| `macos-f030-serial.log` | VCP 115200 串口输出：`LED ON`/`LED OFF`（各 3 次） |
+| `macos-f030-serial-banner.log` | OpenOCD `reset run` 触发启动后的 banner：`STM32F030R8 blink: LED on PA5...` + 连续 LED 行 |
+
+macOS 上 ST-Link V2-1 的自动修复已加入 `tools/mcu_lib.py`：`ensure_macos_stlink_usb_configuration()`（仅 macOS、仅未配置的 ST-Link），并在 `mcu.py` 的 detect/flash/monitor 与 F030 helper 中调用。已知社区报告 macOS Tahoe + Apple Silicon 的 USB-C 与 ST-Link V2-1 枚举不稳定，USB 2.0 hub + USB-C→USB-A 转接是可尝试的规避方式（本机未验证 hub 方案）。
+
 ## 复现方式
 
 ```powershell

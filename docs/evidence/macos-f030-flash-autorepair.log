@@ -1,0 +1,60 @@
+NOTE: macOS ST-Link USB configuration was unset; re-enabled it.
+Processing nucleo_f030r8 (platform: ststm32; board: nucleo_f030r8; framework: stm32cube)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/ststm32/nucleo_f030r8.html
+PLATFORM: ST STM32 (20.0.0) > ST Nucleo F030R8
+HARDWARE: STM32F030R8T6 48MHz, 8KB RAM, 64KB Flash
+DEBUG: Current (stlink) On-board (stlink) External (blackmagic, cmsis-dap, jlink)
+PACKAGES: 
+ - framework-stm32cubef0 @ 1.11.6 
+ - tool-ldscripts-ststm32 @ 0.3.0 
+ - toolchain-gccarmnoneeabi @ 1.70201.0 (7.2.1)
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 18 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Checking size .pio/build/nucleo_f030r8/firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [          ]   2.2% (used 180 bytes from 8192 bytes)
+Flash: [          ]   4.7% (used 3100 bytes from 65536 bytes)
+========================= [SUCCESS] Took 0.34 seconds =========================
+xPack Open On-Chip Debugger 0.12.0+dev-02228-ge5888bda3-dirty (2025-10-04-22:45)
+Licensed under GNU GPL v2
+For bug reports, read
+	http://openocd.org/doc/doxygen/bugs.html
+srst_only separate srst_nogate srst_open_drain connect_deassert_srst
+Info : STLINK V2J29M18 (API v2) VID:PID 0483:374B
+Info : Target voltage: 3.257933
+Info : Unable to match requested speed 1000 kHz, using 950 kHz
+Info : Unable to match requested speed 1000 kHz, using 950 kHz
+Info : clock speed 950 kHz
+Info : SWD DPIDR 0x0bb11477
+Info : [stm32f0x.cpu] Cortex-M0 r0p0 processor detected
+Info : [stm32f0x.cpu] target has 4 breakpoints, 2 watchpoints
+Info : [stm32f0x.cpu] Examination succeed
+Info : [stm32f0x.cpu] starting gdb server on 3333
+Info : Listening on port 3333 for gdb connections
+Info : Unable to match requested speed 1000 kHz, using 950 kHz
+Info : Unable to match requested speed 1000 kHz, using 950 kHz
+[stm32f0x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0xc1000000 pc: 0x08000be0 msp: 0x20002000
+Info : Unable to match requested speed 8000 kHz, using 4000 kHz
+Info : Unable to match requested speed 8000 kHz, using 4000 kHz
+** Programming Started **
+Info : device id = 0x20006440
+Info : flash size = 64 KiB
+Warn : Adding extra erase range, 0x08000ce4 .. 0x08000fff
+** Programming Finished **
+** Verify Started **
+** Verified OK **
+** Resetting Target **
+Info : Unable to match requested speed 1000 kHz, using 950 kHz
+Info : Unable to match requested speed 1000 kHz, using 950 kHz
+shutdown command invoked
+==> Building NUCLEO-F030R8: /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/stm32f030r8-blink
+==> Flashing NUCLEO-F030R8 with the portable OpenOCD helper
+Trying ST-Link probe 066CFF343339415043225136 ...
+Flashing /Users/arkee/Documents/deepseek-harness/default-workspace/mcu-terminal/examples/stm32f030r8-blink/.pio/build/nucleo_f030r8/firmware.elf with ST-Link 066CFF343339415043225136 (OpenOCD board/st_nucleo_f0.cfg) ...

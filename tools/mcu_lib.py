@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -98,11 +99,89 @@ def _first_dir(*candidates: Path) -> Optional[Path]:
     return None
 
 
+# ST-Link PIDs known to OpenOCD/pyOCD (V2, V2-1, V3 and variants).
+_STLINK_PIDS = {
+    0x3744,
+    0x3748,
+    0x374B,
+    0x374D,
+    0x374E,
+    0x374F,
+    0x3752,
+    0x3753,
+    0x3754,
+    0x3755,
+    0x3757,
+}
+
+
+def ensure_macos_stlink_usb_configuration() -> bool:
+    """Best-effort fix for ST-Link probes left unconfigured on macOS.
+
+    Some NUCLEO/ST-Link V2-1 probes enumerate under macOS (visible in ioreg
+    with VID:PID 0483:374b) but end up with no active USB configuration:
+    /dev/cu.* has no VCP, pyOCD lists no probes, and OpenOCD fails with
+    "claim interface failed". Re-selecting configuration 1 after configuration
+    0 lets macOS bind the interfaces and the probe becomes usable.
+
+    Only runs on macOS, only for ST-Link VID/PID pairs, and only when the
+    device has no active configuration. pyusb is optional (it is installed as
+    a pyOCD dependency); failures are ignored.
+    """
+    if sys.platform != "darwin":
+        return False
+    try:
+        import usb.core  # type: ignore[import-not-found]
+    except Exception:
+        return False
+
+    try:
+        devices = list(usb.core.find(find_all=True))
+    except Exception:
+        return False
+
+    fixed = False
+    for dev in devices:
+        try:
+            if int(dev.idVendor) != 0x0483 or int(dev.idProduct) not in _STLINK_PIDS:
+                continue
+            try:
+                dev.get_active_configuration()
+                continue
+            except Exception:
+                pass
+            try:
+                dev.set_configuration(0)
+                time.sleep(0.1)
+                dev.set_configuration(1)
+                # macOS needs a moment to bind the composite interfaces and
+                # create /dev/cu.usbmodem* (the VCP) after reconfiguration.
+                time.sleep(1.2)
+                fixed = True
+            except Exception:
+                try:
+                    dev.reset()
+                    time.sleep(1.0)
+                    dev.set_configuration(0)
+                    time.sleep(0.1)
+                    dev.set_configuration(1)
+                    time.sleep(1.2)
+                    fixed = True
+                except Exception:
+                    continue
+        except Exception:
+            continue
+    if fixed:
+        print("NOTE: macOS ST-Link USB configuration was unset; re-enabled it.", flush=True)
+    return fixed
+
+
 def pyocd_list() -> tuple[int, str]:
     """Run pyOCD through the kit's prettytable compatibility shim."""
     shim = TOOLS_DIR / "pyocd_shim.py"
     if not shim.is_file():
         return 1, f"pyOCD shim not found: {shim}"
+    ensure_macos_stlink_usb_configuration()
     return run_capture([sys.executable, str(shim), "list"])
 
 
@@ -150,6 +229,7 @@ def flash_f030_elf(elf: Path, probe: Optional[str] = None) -> int:
         print(f"ERROR: ELF not found: {elf}")
         return 1
 
+    ensure_macos_stlink_usb_configuration()
     openocd = find_openocd()
     if not openocd:
         print("ERROR: OpenOCD not found (install PlatformIO's tool-openocd, or put openocd on PATH).")
