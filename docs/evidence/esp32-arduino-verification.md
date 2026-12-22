@@ -1,3 +1,5 @@
+> **历史记录说明**：本次 Windows 验证采集于旧入口时期（当时用 `mcu.cmd`/`mcu.ps1`）；当前统一入口为 `python mcu.py`（Linux/macOS 为 `python3 mcu.py`）。本页命令已按当前 Python CLI 入口整理，原始 `.log` 保留当时的输出。
+
 # ESP32 Arduino env 验证记录（2026-12-21）
 
 ## 结论
@@ -17,7 +19,7 @@ ESP32-D0WD-V3 上验证通过。
 ## 1. 构建
 
 ```powershell
-.\mcu.cmd build -Target esp32 -Env esp32dev-arduino -Project C:\mcu\esp32-blink
+python mcu.py build -Target esp32 -Env esp32dev-arduino -Project C:\mcu\esp32-blink
 ```
 
 实测：`BUILD_EXIT=0`，PlatformIO 计时 **34.11 s**；Arduino env 用 SCons，不使用
@@ -43,7 +45,7 @@ esp32dev-arduino  SUCCESS   00:00:34.106
 ## 2. PlatformIO 上传（推荐）
 
 ```powershell
-.\mcu.cmd flash -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Env esp32dev-arduino
+python mcu.py flash -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Env esp32dev-arduino
 ```
 
 实测：`FLASH_EXIT=0`，**12.46 s**；esptool 自动进入下载模式，写入并校验：
@@ -77,7 +79,7 @@ LED OFF
 **交互式 monitor** 也实测通过：
 
 ```powershell
-.\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Env esp32dev-arduino -Baud 115200
+python mcu.py monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Env esp32dev-arduino -Baud 115200
 ```
 
 观察到 ESP32 启动日志、`ESP32 Arduino blink: LED on GPIO2, serial 115200 8N1` 以及连续 `LED ON`/`LED OFF`，`Ctrl+C` 可退出。`monitor` 需要交互式终端。
@@ -106,7 +108,7 @@ python -m esptool --chip esp32 merge-bin -o merged-arduino.bin `
 直接烧录到 0x0：
 
 ```powershell
-.\mcu.cmd flash -Target esp32 -Port COM7 -Method esptool -Firmware C:\mcu\esp32-blink\merged-arduino.bin -Address 0x0
+python mcu.py flash -Target esp32 -Port COM7 -Method esptool -Firmware C:\mcu\esp32-blink\merged-arduino.bin -Address 0x0
 ```
 
 实测：`ESPTOOL_FLASH_EXIT=0`，3.7 s，`Hash of data verified`；随后串口再次输出
@@ -131,8 +133,8 @@ Arduino banner 与 `LED ON/LED OFF`（各 4 次）。日志见
   当前本机**没有安装**该 RISC-V 工具链；Arduino 构建实际使用的是已安装的
   `toolchain-xtensa-esp-elf`。如果重装/升级 espressif32 平台，需要重新处理此问题，
   或者等待该 933 MB 包下载完成。
-- 本次验证使用了安装后的 Arduino 框架包；`mcu.cmd build` 首次构建仍在当前终端内成功
-  （Arduino 是 SCons，不受 DSH 的 CMake/Ninja 限制；ESP-IDF 仍需普通 PowerShell）。
+- 本次验证使用了安装后的 Arduino 框架包；`python mcu.py build` 首次构建仍在当前终端内成功
+  （Arduino 是 SCons，不受 DSH 的 CMake/Ninja 限制；ESP-IDF 仍需普通终端）。
 - Arduino 的 `firmware.bin` 不能单独写到 0x0；必须使用含 `bootloader.bin`、
   `partitions.bin`、`boot_app0.bin` 的合并镜像（或直接用 PlatformIO upload）。
 - 实物 LED 是否确在 GPIO2 仍只由串口 `LED ON/OFF` 佐证，未用肉眼核对。

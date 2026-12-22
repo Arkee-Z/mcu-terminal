@@ -2,12 +2,12 @@
 
 ## 结论
 
-在 macOS（Apple Silicon）上，使用跨平台 CLI `mcu.py` / `mcu.sh` 验证了 STM32F103 的两条路径：
+在 macOS（Apple Silicon）上，使用 Python CLI（`python3 mcu.py`；当时也用过等价的 `mcu.sh` 薄包装）验证了 STM32F103 的两条路径：
 
 - **ST-Link V2 路线**：工具链自检、构建、PlatformIO 上传、直接 OpenOCD 烧录、SWD 运行证明；
 - **USB-TTL + UART bootloader 路线**（BOOT0=1）：`stm32flash` 串口烧录、串口输出、交互式 `monitor`。
 
-`install-toolchain.sh` 也已在本机完整运行通过。ESP32 和 NUCLEO-F030R8 当时未连接，未做 macOS 实测。
+`install_toolchain.py` 也已在本机完整运行通过。ESP32 和 NUCLEO-F030R8 当时未连接，未做 macOS 实测。
 
 ## 环境
 
@@ -31,15 +31,14 @@
 
 ### 工具自检 / 探测
 
-- `./mcu.sh doctor`：PlatformIO、esptool、pyOCD、pyserial、OpenOCD 均为 OK；
+- `python3 mcu.py doctor`：PlatformIO、esptool、pyOCD、pyserial、OpenOCD 均为 OK；
   OpenOCD 路径为 `~/.platformio/packages/tool-openocd/bin/openocd`；`Result: core tools are ready.`。
-- `./mcu.sh detect`：识别到 ST-Link `37FF71064E57343676BF1443`；该 ST-Link 阶段没有 USB-UART（USB-TTL 阶段见后文）。
+- `python3 mcu.py detect`：识别到 ST-Link `37FF71064E57343676BF1443`；该 ST-Link 阶段没有 USB-UART（USB-TTL 阶段见后文）。
 - **macOS 端口过滤修复**：修复前 `detect` 会把
   `/dev/cu.debug-console`、`/dev/cu.Bluetooth-Incoming-Port` 和几个蓝牙音频设备
   （`hwid == n/a`）当成 USB 串口列出。`mcu.py` 现在把 `hwid` 为空/`n/a` 的虚拟端口归入
   “Skipped Bluetooth/virtual ports”，不再显示为可用串口。
-- **可执行位**：本工作区是从别处同步/拷贝的文件，初始没有 POSIX 可执行位，
-  `./mcu.sh` 报 `Permission denied`；执行
+- **可执行位**：本工作区是从别处同步/拷贝的文件，初始没有 POSIX 可执行位，当时 `./mcu.sh`（薄包装）报 `Permission denied`；直接用 `python3 mcu.py` 不受影响。执行
   `chmod +x mcu.sh install-toolchain.sh install_toolchain.py examples/stm32f030r8-blink/tools/flash_stm32f030.py`
   后正常。Git 索引中这些脚本是 `100755`；正常 `git clone` 会保留可执行位。
   如果通过 zip/网盘同步导致权限丢失，需要重新 `chmod +x`。
@@ -47,7 +46,7 @@
 ### 构建
 
 ```sh
-./mcu.sh build -Target stm32
+python3 mcu.py build -Target stm32
 ```
 
 - 首次（`.pio` 为空）：`BUILD_EXIT=0`，PlatformIO 计时 **5.14 s**。
@@ -59,7 +58,7 @@
 ### PlatformIO / ST-Link 上传
 
 ```sh
-./mcu.sh flash -Target stm32
+python3 mcu.py flash -Target stm32
 ```
 
 - 首次上传：`FLASH_EXIT=0`，PlatformIO 计时 **32.56 s**，其中自动安装 PlatformIO 的
@@ -72,7 +71,7 @@
 ### 直接 OpenOCD 烧录
 
 ```sh
-./mcu.sh flash -Target stm32 -Method openocd \
+python3 mcu.py flash -Target stm32 -Method openocd \
   -Firmware examples/stm32-blink/.pio/build/bluepill_f103c8/firmware.elf
 ```
 
@@ -96,10 +95,10 @@ python3 tools/pyocd_shim.py commander -t stm32f103rc -M attach -c "go" \
 USB-TTL（CH340）接入、BOOT0=1 后：
 
 ```sh
-./mcu.sh detect
+python3 mcu.py detect
 # /dev/cu.usbserial-10  USB Serial；ST-Link 未连接
 
-./mcu.sh flash -Target stm32 -Env f103-serial -Port /dev/cu.usbserial-10
+python3 mcu.py flash -Target stm32 -Env f103-serial -Port /dev/cu.usbserial-10
 ```
 
 - `detect` 正确识别 `/dev/cu.usbserial-10`（`hwid` 为 `USB VID:PID=1A86:7523`）；macOS 虚拟/蓝牙端口被过滤。
@@ -115,7 +114,7 @@ USB-TTL（CH340）接入、BOOT0=1 后：
 - 交互式 monitor：
 
   ```sh
-  ./mcu.sh monitor -Target stm32 -Port /dev/cu.usbserial-10 -Baud 115200
+  python3 mcu.py monitor -Target stm32 -Port /dev/cu.usbserial-10 -Baud 115200
   ```
 
   实测输出连续 `LED ON`/`LED OFF`，`Ctrl+C` 可退出；banner 只在 app 启动瞬间打印，打开 monitor 较晚会只看到 LED 行。
@@ -124,7 +123,7 @@ USB-TTL（CH340）接入、BOOT0=1 后：
 ### 工具链安装器
 
 ```sh
-./install-toolchain.sh
+python3 install_toolchain.py
 ```
 
 `INSTALL_EXIT=0`；Python 包均已存在，5 个示例 env 均为 `Already up-to-date`，
@@ -134,6 +133,6 @@ USB-TTL（CH340）接入、BOOT0=1 后：
 
 - ✅ macOS + ST-Link V2 + STM32F103：构建、PlatformIO 上传、直接 OpenOCD、SWD 运行证明。
 - ✅ macOS + USB-TTL（CH340，BOOT0=1）+ STM32F103：UART bootloader 烧录、串口输出、交互式 monitor。
-- ✅ macOS：`mcu.sh`、`mcu.py doctor/detect/build/flash/monitor`、`install-toolchain.sh`。
+- ✅ macOS：Python CLI（`python3 mcu.py`）的 `doctor/detect/build/flash/monitor`，以及 `install_toolchain.py`（`mcu.sh` 为当时使用的可选薄包装）。
 - ⛔ macOS 未验证：ESP32（未连接）、NUCLEO-F030R8（未连接）、`-Method pyocd` 直刷、整片备份恢复。
 - 原生 Linux 完整 flow 仍未验证（此前只有 WSL 的 `help/doctor/detect`）。

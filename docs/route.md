@@ -1,6 +1,6 @@
-# 纯终端路线：ESP32 + STM32（Windows / PowerShell）
+# 纯终端路线：ESP32 + STM32（Python CLI；Windows / macOS / Linux）
 
-不装 IDE。改代码、构建、烧录、看串口都在终端里完成：Windows 用 PowerShell（`mcu.cmd` / `mcu.ps1`），Windows/Linux/macOS 用跨平台 `mcu.py`（Linux/macOS 可 `./mcu.sh`）。
+不装 IDE。改代码、构建、烧录、看串口都在终端里完成，统一入口是 Python CLI：Windows `python mcu.py`，Linux/macOS `python3 mcu.py`。旧的 `mcu.cmd` / `mcu.ps1` 保留兼容，不再作为文档入口。
 
 本文件只回答"按什么顺序学、每阶段做什么、怎么算学会"；板子引脚、框架 API 和实测细节见 [stm32f030.md](stm32f030.md)、[stm32.md](stm32.md)、[esp32.md](esp32.md)；报错先查 [troubleshooting.md](troubleshooting.md)。跨平台 CLI（Windows/Linux/macOS）见 [cross-platform.md](cross-platform.md)；**macOS 实测汇总**（三块板子、ST-Link V2-1 自动修复、限制）见 [macos.md](macos.md)，逐条记录见 [evidence/macos-stm32f103-verification.md](evidence/macos-stm32f103-verification.md)、[evidence/macos-esp32-verification.md](evidence/macos-esp32-verification.md)、[evidence/macos-f030-verification.md](evidence/macos-f030-verification.md)。
 
@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | STM32F103（64KB 中容量板；board 定义 `bluepill_f103c8`，实物以丝印和芯片读数 0x1FFFF7E0 为准） | 已接独立 ST-Link V2 和 CH340 USB-UART（COM9）；当前用 UART bootloader 烧录/启动，BOOT0 高 | ST-Link / SWD：`flash -Target stm32`（BOOT0=0，无需 `-Port`）；UART bootloader：`flash -Target stm32 -Env f103-serial -Port COM9`（BOOT0=1，本轮验证） | CH340 USB-UART **COM9**（USART1 PA9/PA10，115200 8N1）；ST-Link V2 无 VCP | 示例工程 `examples\stm32-blink`（PC13 低电平点亮 + USART1 输出；板型未最终确认，以 [stm32.md](stm32.md) 为准）；串口 monitor 已验证；ST-Link 路径需 BOOT0=0 才能复位后自运行 |
 | STM32F030R8（NUCLEO-F030R8，Cortex-M0，64KB Flash / 8KB RAM） | 已接板载 ST-Link V2-1，可实机烧录；VCP = COM8 | ST-Link / SWD：`flash -Target stm32 -Project examples\stm32f030r8-blink`（自动选探针，无需 `-Port`） | 板载 ST-Link VCP（本机 COM8，USART2 PA2/PA3，115200 8N1） | 示例工程 `examples\stm32f030r8-blink`；LED = PA5（高电平亮）；构建/烧录/串口/monitor 均已实机验证（见 [stm32f030.md](stm32f030.md)）；多 ST-Link 时用自定义 upload 自动选 Nucleo 探针 |
-| ESP32（ESP32-D0WD-V3，4MB Flash） | 已接 USB-UART（**COM7**，CP210x `10C4:EA60`），可实机烧录 | USB-UART：`flash -Target esp32 -Port COM7` | 同一个 USB-UART 口（COM7） | 示例工程 `examples\esp32-blink` 含 `esp32dev`（ESP-IDF，默认）与 `esp32dev-arduino`（Arduino）两个 env；**两个 env 的构建/PlatformIO 上传/串口/monitor/合并镜像直刷均已实机验证**（ESP-IDF 在普通 PowerShell + ASCII 副本；Arduino 用 SCons，2026-12-21 在当前终端验证）。Arduino 框架已安装；平台还声明了非必需的 933MB riscv32 工具链，本机验证时跳过。见 [esp32.md](esp32.md)、[evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)、[evidence/esp32-arduino-verification.md](evidence/esp32-arduino-verification.md) |
+| ESP32（ESP32-D0WD-V3，4MB Flash） | 已接 USB-UART（**COM7**，CP210x `10C4:EA60`），可实机烧录 | USB-UART：`flash -Target esp32 -Port COM7` | 同一个 USB-UART 口（COM7） | 示例工程 `examples\esp32-blink` 含 `esp32dev`（ESP-IDF，默认）与 `esp32dev-arduino`（Arduino）两个 env；**两个 env 的构建/PlatformIO 上传/串口/monitor/合并镜像直刷均已实机验证**（ESP-IDF 在普通终端 + ASCII 副本；Arduino 用 SCons，2026-12-21 在当前终端验证）。Arduino 框架已安装；平台还声明了非必需的 933MB riscv32 工具链，本机验证时跳过。见 [esp32.md](esp32.md)、[evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)、[evidence/esp32-arduino-verification.md](evidence/esp32-arduino-verification.md) |
 
 2026-12-21 **跨平台 CLI 测试**时 `detect` 显示 **COM7**（ESP32 CP210x）、**COM8**（F030 ST-Link VCP）、两个 ST-Link（Nucleo `NUCLEO-F030R8` + F103 独立 ST-Link），以及蓝牙 COM3–COM6（跳过）；F103 CH340 当时未连接（此前 F103 串口验证时曾是 **COM9**）。换机器/插拔后以 `detect` 为准；ESP32 CPU 是 ESP32-D0WD-V3 rev3.1，MAC `f4:2d:c9:71:3b:68`；F030 探针唯一 ID `066CFF343339415043225136`。
 
@@ -21,43 +21,43 @@
 在 kit 根目录运行：
 
 ```powershell
-.\mcu.cmd detect                         # serial ports + debug probes
-.\mcu.cmd doctor                         # Python / PlatformIO / esptool / pyOCD / OpenOCD / examples
-.\mcu.cmd build  -Target stm32           # build examples\stm32-blink (F103，含 USART1)
-.\mcu.cmd flash  -Target stm32           # F103 via ST-Link (BOOT0=0; no -Port needed)
+python mcu.py detect                         # serial ports + debug probes
+python mcu.py doctor                         # Python / PlatformIO / esptool / pyOCD / OpenOCD / examples
+python mcu.py build  -Target stm32           # build examples\stm32-blink (F103，含 USART1)
+python mcu.py flash  -Target stm32           # F103 via ST-Link (BOOT0=0; no -Port needed)
 # F103 UART bootloader（BOOT0=1、CH340 COM9；本轮串口验证路径）
-.\mcu.cmd flash   -Target stm32 -Env f103-serial -Port COM9
-.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
+python mcu.py flash   -Target stm32 -Env f103-serial -Port COM9
+python mcu.py monitor -Target stm32 -Port COM9 -Baud 115200
 # NUCLEO-F030R8（板载 ST-Link + VCP COM8；自动选 Nucleo 探针）
-.\mcu.cmd build   -Target stm32 -Project examples\stm32f030r8-blink
-.\mcu.cmd flash   -Target stm32 -Project examples\stm32f030r8-blink
-.\mcu.cmd monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
-# ESP32（ESP-IDF）需在普通 PowerShell 中、用 ASCII 工程副本：
+python mcu.py build   -Target stm32 -Project examples\stm32f030r8-blink
+python mcu.py flash   -Target stm32 -Project examples\stm32f030r8-blink
+python mcu.py monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
+# ESP32（ESP-IDF）需在普通终端中、用 ASCII 工程副本：
 Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
-.\mcu.cmd build   -Target esp32 -Project C:\mcu\esp32-blink
-.\mcu.cmd flash   -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink
-.\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
-# ESP32 Arduino env（已装框架并验证；SCons，不需要 CMake/普通 PowerShell）
-.\mcu.cmd build   -Target esp32 -Env esp32dev-arduino -Project C:\mcu\esp32-blink
-.\mcu.cmd flash   -Target esp32 -Port COM7 -Env esp32dev-arduino -Project C:\mcu\esp32-blink
-.\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Env esp32dev-arduino -Baud 115200
+python mcu.py build   -Target esp32 -Project C:\mcu\esp32-blink
+python mcu.py flash   -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink
+python mcu.py monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
+# ESP32 Arduino env（已装框架并验证；SCons，不需要 CMake/普通终端）
+python mcu.py build   -Target esp32 -Env esp32dev-arduino -Project C:\mcu\esp32-blink
+python mcu.py flash   -Target esp32 -Port COM7 -Env esp32dev-arduino -Project C:\mcu\esp32-blink
+python mcu.py monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Env esp32dev-arduino -Baud 115200
 # F103 也可以直接看 CH340 串口（不需要 monitor 也可用 pyserial 读 COM9）
-.\mcu.cmd clean  -Target stm32           # remove build output only; does not erase the chip
+python mcu.py clean  -Target stm32           # remove build output only; does not erase the chip
 ```
 
 - **NUCLEO-F030R8 的要点**：板载 ST-Link 是第二个探针，OpenOCD 默认会选到 F103 那个；示例的 `platformio.ini` 用 `upload_command` 调 `tools\flash-stm32f030.ps1` 自动选择 STM32F030 探针（可用环境变量 `MCU_STLINK_SERIAL=<serial>` 覆盖）。F030 烧录走 SWD，不需要 `-Port`；`monitor` 用板载 VCP COM8。F030 只用默认 `-Method pio`（`-Method openocd`/`pyocd` 未适配）。详见 [stm32f030.md](stm32f030.md)。
-- **ESP32 的重要前提**：1) 在普通 PowerShell（不在 DSH 沙箱）里运行；2) 本 kit 路径含中文，ESP-IDF 必须用纯 ASCII 工程副本（`Copy-Item` 到 `C:\mcu\esp32-blink`），build/flash/monitor 都加 `-Project C:\mcu\esp32-blink`。`mcu.ps1` 会对非 ASCII 的 ESP-IDF 路径快速报错并打印这条复制命令。3) `monitor` 需要交互式终端；管道/重定向 stdin 会被 PlatformIO 拒绝。ESP32 的实测构建/烧录/串口/monitor 记录见 [evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)。
-- `.\mcu.cmd` 是 `mcu.ps1` 的包装：本机 PowerShell 执行策略禁止运行 `.ps1`，`mcu.cmd` 只对本次进程临时加 `Bypass`。策略允许时可直接把 `mcu.cmd` 换成 `mcu.ps1`，参数完全相同。
-- 在受限沙箱（例如 DSH 的 workspace-write 会话）里，`~/.platformio` 不可写时 `mcu.cmd` 会自动启用 `tools\pio_sandbox`：可写缓存放到 kit 本地 `.pio-state\`，复用已装的 core/venv/平台/包，并打印一条 `NOTE: PlatformIO core directory ... is not writable here (sandbox)`；这是预期回退，不是错误。普通终端不会触发。ESP-IDF 构建在沙箱里会被 CLI 提前拦截（见阶段 1 的 ESP32 说明）。
+- **ESP32 的重要前提**：1) 在普通终端（不在 DSH 沙箱）里运行；2) 本 kit 路径含中文，ESP-IDF 必须用纯 ASCII 工程副本（`Copy-Item` 到 `C:\mcu\esp32-blink`），build/flash/monitor 都加 `-Project C:\mcu\esp32-blink`。`mcu.py` 会对非 ASCII 的 ESP-IDF 路径快速报错并打印这条复制命令。3) `monitor` 需要交互式终端；管道/重定向 stdin 会被 PlatformIO 拒绝。ESP32 的实测构建/烧录/串口/monitor 记录见 [evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md)。
+- 命令统一写成 `python mcu.py ...`（Linux/macOS 为 `python3 mcu.py ...`）。`mcu.cmd` / `mcu.ps1` 仍存在，但只是为了兼容旧调用，文档不再使用它们；参数与 Python CLI 相同。
+- 在受限沙箱（例如 DSH 的 workspace-write 会话）里，`~/.platformio` 不可写时 `mcu.py` 会自动启用 `tools\pio_sandbox`：可写缓存放到 kit 本地 `.pio-state\`，复用已装的 core/venv/平台/包，并打印一条 `NOTE: PlatformIO core directory ... is not writable here (sandbox)`；这是预期回退，不是错误。普通终端不会触发。ESP-IDF 构建在沙箱里会被 CLI 提前拦截（见阶段 1 的 ESP32 说明）。
 - `detect`、`doctor` 不带参数；`build`、`flash`、`monitor`、`clean` 必须带 `-Target esp32|stm32`。
 - 常用可选项：`-Project <dir>` 换成自己的工程；`-Env <env>` 指定 PlatformIO env（不指定时用 `platformio.ini` 的默认 env；例如 ESP32 用 `-Env esp32dev-arduino` 切到 Arduino 环境）；`-Baud <n>` 只影响 monitor（默认 115200）；`-Firmware <file>`、`-Address <hex>`、`-Mcu <target>` 属于直刷/预编译镜像路线，正常学习用默认值即可。
 - `-Method`：ESP32 支持 `pio|esptool`，STM32 支持 `pio|openocd|pyocd`。默认：编译出来的工程用 `pio`；STM32 给 `-Firmware` 时默认 `openocd`；ESP32 给 `-Firmware` 时默认 `esptool`。
-- `-AllowSandbox`（可选）：只用于在 DSH 沙箱里强行尝试 ESP-IDF 构建；默认 `mcu.ps1` 会在沙箱里直接拦截并报错，避免卡在 `Reading CMake configuration...`。它不是让 ESP-IDF 在沙箱里可用的修复，见 troubleshooting §11。
+- `-AllowSandbox`（可选）：只用于在 DSH 沙箱里强行尝试 ESP-IDF 构建；默认 `mcu.py` 会在沙箱里直接拦截并报错，避免卡在 `Reading CMake configuration...`。它不是让 ESP-IDF 在沙箱里可用的修复，见 troubleshooting §11。
 - 默认工程：`examples\stm32-blink`（F103，默认 env `bluepill_f103c8`，STM32Cube HAL + USART1；另提供 `f103-serial` env 走 UART bootloader）；`examples\stm32f030r8-blink`（NUCLEO-F030R8，env `nucleo_f030r8`，STM32Cube HAL + USART2 VCP）；`examples\esp32-blink`（`esp32dev` ESP-IDF 和 `esp32dev-arduino` Arduino 两个 env，默认 env 见 `platformio.ini`，用 `-Env` 指定）。
 - STM32F103 的烧录/整片还原走默认 `flash -Target stm32`（PlatformIO + OpenOCD + ST-Link）或 `-Method openocd`（PlatformIO 自带的 OpenOCD，直接烧 `.elf/.bin/.hex`，支持整片还原）。`-Method pyocd` 只适合读寄存器/取证据或小镜像备用：它对这块 64KB 中容量板的擦写不完全可靠，不要用它做整片还原或 chip/mass erase。STM32F030R8 用 `-Project examples\stm32f030r8-blink` 的默认 `flash`（自定义 upload 自动选探针），它的 `-Method openocd`/`pyocd` 未适配。例如还原 F103 原始 64KB 备份（备份 `.bin` 仅本地保留，不随公开仓库发布）：
 
 ```powershell
-.\mcu.cmd flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin
+python mcu.py flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin
 ```
 
 （`-Firmware` 对 STM32 默认用 openocd；`.bin` 默认写到 `0x08000000`。）详见 [troubleshooting.md](troubleshooting.md) §3、§8。
@@ -84,7 +84,7 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **目标**：能逐环确认"写代码 → 编译 → 下载 → 运行 → 观察"这条链路；分清下载口、调试口和串口。
 
 **练习**
-1. 在 kit 根目录执行 `detect` 和 `doctor`，确认当前连接的板子与工具链正常：2026-12-21 跨平台 CLI 测试时 `detect` 显示 `COM7`（ESP32）、`COM8`（F030 VCP）、两个 ST-Link（Nucleo + F103）；F103 CH340 当时未连接（此前为 `COM9`）。接回相应板子后按 `detect` 显示的端口/探针使用。新环境可先运行工具链安装器（`python install_toolchain.py` 或 `./install-toolchain.sh`，详见 [cross-platform.md](cross-platform.md)）；若 `detect` 看不到 USB-UART，先按 [troubleshooting.md](troubleshooting.md) §1 装 CP2102/CH340 驱动。`doctor` 若报缺工具，在普通终端装：`python -m pip install -U platformio` / `python -m pip install -U esptool` / `python -m pip install pyocd` / `python -m pip install pyserial`（本机已齐，无需重装）。
+1. 在 kit 根目录执行 `detect` 和 `doctor`，确认当前连接的板子与工具链正常：2026-12-21 跨平台 CLI 测试时 `detect` 显示 `COM7`（ESP32）、`COM8`（F030 VCP）、两个 ST-Link（Nucleo + F103）；F103 CH340 当时未连接（此前为 `COM9`）。接回相应板子后按 `detect` 显示的端口/探针使用。新环境可先运行工具链安装器（`python install_toolchain.py` 或 `python3 install_toolchain.py`，详见 [cross-platform.md](cross-platform.md)）；若 `detect` 看不到 USB-UART，先按 [troubleshooting.md](troubleshooting.md) §1 装 CP2102/CH340 驱动。`doctor` 若报缺工具，在普通终端装：`python -m pip install -U platformio` / `python -m pip install -U esptool` / `python -m pip install pyocd` / `python -m pip install pyserial`（本机已齐，无需重装）。
 2. 打开 `examples\stm32-blink\platformio.ini`、`examples\stm32f030r8-blink\platformio.ini` 和 `examples\esp32-blink\platformio.ini`，确认板型、框架、下载方式；浏览 `src` 里的入口函数。F103 的 `platformio.ini` 现在有默认 `bluepill_f103c8`（ST-Link）和 `f103-serial`（UART bootloader）两个 env。
 3. 认清物理接口：STM32F103 除了独立 ST-Link 的 SWDIO / SWCLK / GND，还接了 CH340 的 TX/RX 到 PA9/PA10（COM9）；本轮 F103 用 UART bootloader 烧录/启动，**当前 BOOT0 为高**（系统 bootloader）。要正常上电运行，F103/F030 的 BOOT0 跳线都应保持 0（从主 flash 启动）；ESP32 正常启动时 GPIO0 为高，下载时要拉低。NUCLEO-F030R8 的板载 ST-Link 已把 SWD 和 VCP 串口接好，只需一根 USB 线；ESP32 也用 USB 线。
 4. 守住安全线：不要做 mass erase / chip erase、不要写 option bytes 或读出保护（RDP）；覆盖前先备份。本机已把 F103 和 F030 的原始 64KB flash 备份在 `backups\`（`*.bin` 仅本地保留，不随公开仓库发布；哈希见 [backups/README.md](../backups/README.md)）。F103 还原用 `flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin`（走 OpenOCD，需要 ST-Link，全镜像安全；UART bootloader 不用于整片恢复）；F030 还原用 [backups/README.md](../backups/README.md) §2 的显式探针 OpenOCD。`clean` 只删 `.pio` 构建产物，不等于擦芯片。
@@ -94,12 +94,12 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 ```powershell
 # 新环境（Windows/Linux/macOS 的跨平台安装器；--dry-run 可先看计划）
 python install_toolchain.py
-.\mcu.cmd detect
-.\mcu.cmd doctor
+python mcu.py detect
+python mcu.py doctor
 python -m platformio --version
 ```
 
-**完成标准**：`doctor` 输出 `Result: core tools are ready.`；你能说出 STM32F103（独立 ST-Link/SWD，或 UART bootloader + CH340 COM9）、NUCLEO-F030R8（板载 ST-Link/SWD + 板载 VCP COM8）和 ESP32（USB-UART **COM7**）各走哪条下载通道、串口用哪个口、各自的 LED 在哪个引脚；知道 F103 上次 UART 验证时 BOOT0 为高、正常上电运行需切回 0；知道 ESP32 的 ESP-IDF 构建需要普通 PowerShell + ASCII 工程路径，而 Arduino env 用 SCons（已装框架并在当前终端验证），F030 烧录要自动选择 Nucleo 的探针。
+**完成标准**：`doctor` 输出 `Result: core tools are ready.`；你能说出 STM32F103（独立 ST-Link/SWD，或 UART bootloader + CH340 COM9）、NUCLEO-F030R8（板载 ST-Link/SWD + 板载 VCP COM8）和 ESP32（USB-UART **COM7**）各走哪条下载通道、串口用哪个口、各自的 LED 在哪个引脚；知道 F103 上次 UART 验证时 BOOT0 为高、正常上电运行需切回 0；知道 ESP32 的 ESP-IDF 构建需要普通终端 + ASCII 工程路径，而 Arduino env 用 SCons（已装框架并在当前终端验证），F030 烧录要自动选择 Nucleo 的探针。
 
 **第一性原理（后面每阶段都会用到）**
 
@@ -118,29 +118,29 @@ python -m platformio --version
 **练习**
 - STM32F103：把 `examples\stm32-blink\src\main.c` 里的 `HAL_Delay(500)` 改成 `100` 或 `1000`，重新 build + flash，观察 PC13 LED 的节奏变化（低电平点亮）；同时可以看 COM9 的 `LED ON/OFF` 节奏（示例已加 USART1，见阶段 2）。当前 BOOT0 高时用 `flash -Target stm32 -Env f103-serial -Port COM9`；切回 BOOT0=0 并接 ST-Link 时用默认 `flash -Target stm32`。PC13 是按常见接法选的，实物 LED 若不在 PC13，用 SWD 的 `GPIOC->ODR` 读数验证（见 [stm32.md](stm32.md) §6）。
 - STM32F030R8（NUCLEO-F030R8）：把 `examples\stm32f030r8-blink\src\main.c` 的 `HAL_Delay(500)` 改成 `100` 或 `1000`，重新 build + flash；LED 是 PA5（LD2，高电平亮），同时 USART2 会在 COM8 打印 `LED ON/LED OFF`，即使不看 LED 也能从串口判断节奏。两个 ST-Link 同时连接时，F030 示例的 `upload_command` 会自动选到 Nucleo 探针（见 [stm32f030.md](stm32f030.md)）。
-- ESP32：两个 env 均已实机验证（COM7 / ESP32-D0WD-V3，GPIO2 + 串口 115200）。ESP-IDF 默认 env `esp32dev` 需在**普通 PowerShell 窗口**构建；先把示例复制到纯 ASCII 路径（本 kit 路径含中文，ESP-IDF 直接用会触发 `UnicodeDecodeError`），再加 `-Project C:\mcu\esp32-blink` 构建/烧录/monitor。`mcu.ps1` 对非 ASCII 的 ESP-IDF 路径会快速报错并打印复制命令；DSH 沙箱里仍会拦截 ESP-IDF 构建（`-AllowSandbox` 只能强行尝试，仍会卡住）。Arduino env `esp32dev-arduino` 用 SCons，框架已装，**2026-12-21 已在当前终端构建（34.11 s）/PlatformIO 上传（12.46 s）/串口/交互式 monitor/合并镜像直刷全部验证**；平台额外声明约 933MB 的 riscv32 工具链（esp32 不需要），本机验证时跳过。示例每 500ms 打印 `LED ON` / `LED OFF`。记录见 [evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md) 与 [evidence/esp32-arduino-verification.md](evidence/esp32-arduino-verification.md)。
+- ESP32：两个 env 均已实机验证（COM7 / ESP32-D0WD-V3，GPIO2 + 串口 115200）。ESP-IDF 默认 env `esp32dev` 需在**普通终端**构建；先把示例复制到纯 ASCII 路径（本 kit 路径含中文，ESP-IDF 直接用会触发 `UnicodeDecodeError`），再加 `-Project C:\mcu\esp32-blink` 构建/烧录/monitor。`mcu.py` 对非 ASCII 的 ESP-IDF 路径会快速报错并打印复制命令；DSH 沙箱里仍会拦截 ESP-IDF 构建（`-AllowSandbox` 只能强行尝试，仍会卡住）。Arduino env `esp32dev-arduino` 用 SCons，框架已装，**2026-12-21 已在当前终端构建（34.11 s）/PlatformIO 上传（12.46 s）/串口/交互式 monitor/合并镜像直刷全部验证**；平台额外声明约 933MB 的 riscv32 工具链（esp32 不需要），本机验证时跳过。示例每 500ms 打印 `LED ON` / `LED OFF`。记录见 [evidence/esp32-normal-terminal-verification.md](evidence/esp32-normal-terminal-verification.md) 与 [evidence/esp32-arduino-verification.md](evidence/esp32-arduino-verification.md)。
 
 **关键命令**
 
 ```powershell
 # STM32F103（kit 根目录）
-.\mcu.cmd build -Target stm32
+python mcu.py build -Target stm32
 # ST-Link 路线（BOOT0=0）
-.\mcu.cmd flash -Target stm32
+python mcu.py flash -Target stm32
 # UART bootloader 路线（当前 F103：BOOT0=1、CH340 COM9）
-.\mcu.cmd flash   -Target stm32 -Env f103-serial -Port COM9
-.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
+python mcu.py flash   -Target stm32 -Env f103-serial -Port COM9
+python mcu.py monitor -Target stm32 -Port COM9 -Baud 115200
 
 # STM32F030R8 / NUCLEO-F030R8（自动选 Nucleo 探针；板载 VCP = COM8）
-.\mcu.cmd build   -Target stm32 -Project examples\stm32f030r8-blink
-.\mcu.cmd flash   -Target stm32 -Project examples\stm32f030r8-blink
-.\mcu.cmd monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
+python mcu.py build   -Target stm32 -Project examples\stm32f030r8-blink
+python mcu.py flash   -Target stm32 -Project examples\stm32f030r8-blink
+python mcu.py monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
 
-# ESP32（普通 PowerShell；第一次需要复制到 ASCII 路径）
+# ESP32（ESP-IDF；第一次需要复制到 ASCII 路径）
 Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
-.\mcu.cmd build   -Target esp32 -Project C:\mcu\esp32-blink
-.\mcu.cmd flash   -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink
-.\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
+python mcu.py build   -Target esp32 -Project C:\mcu\esp32-blink
+python mcu.py flash   -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink
+python mcu.py monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
 ```
 
 **完成标准**：STM32F103 的 PC13 LED 按新间隔闪烁（或 SWD 读到 ODR 在翻转），COM9 上能看到对应节奏的 `LED ON/OFF`（本机已验证）；STM32F030R8 的 PA5 LED 按新间隔闪烁，且 COM8 串口出现 `LED ON/OFF`（本机已验证，实物 LED 以板子为准）；ESP32 用上述 ASCII 副本构建成功、烧录后串口出现启动 banner 与 `LED ON/LED OFF`（此前已验证；实物 LED 以板子为准）；没有烧录报错。若烧录成功但 LED 不亮，先核对引脚和有效电平，再看 troubleshooting 的"烧录/校验失败"。
@@ -162,14 +162,14 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 
 ```powershell
 # F030（板载 VCP = COM8）
-.\mcu.cmd monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
+python mcu.py monitor -Target stm32 -Port COM8 -Project examples\stm32f030r8-blink -Baud 115200
 # F103（外部 CH340，本机 COM9）
-.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
+python mcu.py monitor -Target stm32 -Port COM9 -Baud 115200
 # ESP32
-.\mcu.cmd monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
+python mcu.py monitor -Target esp32 -Port COM7 -Project C:\mcu\esp32-blink -Baud 115200
 ```
 
-`-Port` 换成 `detect` 里看到的 USB-UART 口（本机：ESP32 是 COM7、F030 是 COM8、F103 是 COM9）；F103 不接外置串口时，monitor 会提示需要 `-Port`。monitor 需要**交互式终端**（普通 PowerShell 窗口），后台/管道 stdin 会被 PlatformIO 拒绝；按 `Ctrl+C` 退出。后续阶段 STM32 的命令默认用 `examples\stm32-blink`（F103）；换 F030 就加 `-Project examples\stm32f030r8-blink` 并把 monitor 的端口换成 COM8；ESP32 同样加 `-Project C:\mcu\esp32-blink`（ESP-IDF 用普通 PowerShell；Arduino env 加 `-Env esp32dev-arduino` 即可在当前终端运行），不再重复提醒。ESP32 Arduino 的串口输出实测为 banner + `LED ON/OFF`。
+`-Port` 换成 `detect` 里看到的 USB-UART 口（本机：ESP32 是 COM7、F030 是 COM8、F103 是 COM9）；F103 不接外置串口时，monitor 会提示需要 `-Port`。monitor 需要**交互式终端**，后台/管道 stdin 会被 PlatformIO 拒绝；按 `Ctrl+C` 退出。后续阶段 STM32 的命令默认用 `examples\stm32-blink`（F103）；换 F030 就加 `-Project examples\stm32f030r8-blink` 并把 monitor 的端口换成 COM8；ESP32 同样加 `-Project C:\mcu\esp32-blink`（ESP-IDF 用普通终端；Arduino env 加 `-Env esp32dev-arduino` 即可在当前终端运行），不再重复提醒。ESP32 Arduino 的串口输出实测为 banner + `LED ON/OFF`。
 
 **完成标准**：每次复位都能看到 `boot` 和每秒一行的计数，无乱码；`Ctrl+C` 退出后端口立即释放，紧接着重新 flash 不报占用。F103 当前 BOOT0 高，用 UART bootloader 的 `flash`/`stm32flash -g` 启动；要“复位即运行”，先把 BOOT0 切回 0（并接 ST-Link 烧录）。
 
@@ -187,9 +187,9 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **关键命令**
 
 ```powershell
-.\mcu.cmd build   -Target stm32
-.\mcu.cmd flash   -Target stm32
-.\mcu.cmd monitor -Target stm32 -Port COMx
+python mcu.py build   -Target stm32
+python mcu.py flash   -Target stm32
+python mcu.py monitor -Target stm32 -Port COMx
 ```
 
 （ESP32 同理，把 `-Target` 换成 `esp32` 并加上 `-Port`。）
@@ -209,9 +209,9 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **关键命令**
 
 ```powershell
-.\mcu.cmd build   -Target stm32
-.\mcu.cmd flash   -Target stm32
-.\mcu.cmd monitor -Target stm32 -Port COMx
+python mcu.py build   -Target stm32
+python mcu.py flash   -Target stm32
+python mcu.py monitor -Target stm32 -Port COMx
 ```
 
 **完成标准**：30 秒打印约 30 行（±1 行）；呼吸灯渐变肉眼可见、不闪；按按键仍能即时响应。
@@ -230,9 +230,9 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **关键命令**
 
 ```powershell
-.\mcu.cmd build   -Target stm32
-.\mcu.cmd flash   -Target stm32
-.\mcu.cmd monitor -Target stm32 -Port COMx
+python mcu.py build   -Target stm32
+python mcu.py flash   -Target stm32
+python mcu.py monitor -Target stm32 -Port COMx
 ```
 
 **完成标准**：旋到两端时读数接近 0 和 4095；中间单调平滑；换算电压与万用表读数误差在 1–2% 以内（ADC 精度有限，不必追求 0.1%）。
@@ -251,9 +251,9 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **关键命令**
 
 ```powershell
-.\mcu.cmd build   -Target stm32
-.\mcu.cmd flash   -Target stm32
-.\mcu.cmd monitor -Target stm32 -Port COMx
+python mcu.py build   -Target stm32
+python mcu.py flash   -Target stm32
+python mcu.py monitor -Target stm32 -Port COMx
 ```
 
 **完成标准**：扫描稳定出现预期地址；无设备时不卡死；读出的 ID 与手册一致；拔掉传感器后程序报错/重试而不是死机。
@@ -271,9 +271,9 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **关键命令**
 
 ```powershell
-.\mcu.cmd build   -Target stm32
-.\mcu.cmd flash   -Target stm32
-.\mcu.cmd monitor -Target stm32 -Port COMx
+python mcu.py build   -Target stm32
+python mcu.py flash   -Target stm32
+python mcu.py monitor -Target stm32 -Port COMx
 ```
 
 **完成标准**：快速按键不丢事件；按键时串口/呼吸灯不被卡住；能解释为什么 ISR 里不做 `printf`、不延时、不调用 `HAL_Delay`；共享变量加 `volatile`（STM32 上多字节共享数据还要注意并发读，ESP32 用原子/临界区）。
@@ -291,9 +291,9 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 **关键命令**
 
 ```powershell
-.\mcu.cmd build   -Target stm32
-.\mcu.cmd flash   -Target stm32
-.\mcu.cmd monitor -Target stm32 -Port COMx
+python mcu.py build   -Target stm32
+python mcu.py flash   -Target stm32
+python mcu.py monitor -Target stm32 -Port COMx
 ```
 
 （ESP32 同理，把 `-Target` 换成 `esp32` 并加上 `-Port`。）
@@ -313,13 +313,13 @@ Copy-Item -Recurse examples\esp32-blink C:\mcu\esp32-blink
 New-Item -ItemType Directory -Force projects\my-stm32 | Out-Null
 Copy-Item examples\stm32-blink\platformio.ini projects\my-stm32
 Copy-Item -Recurse examples\stm32-blink\src projects\my-stm32\src
-.\mcu.cmd build -Target stm32 -Project projects\my-stm32
-.\mcu.cmd flash -Target stm32 -Project projects\my-stm32
+python mcu.py build -Target stm32 -Project projects\my-stm32
+python mcu.py flash -Target stm32 -Project projects\my-stm32
 ```
 
 不指定 `-Env` 时由 PlatformIO 使用 `platformio.ini` 的默认 env（`default_envs`，未设置时取第一个 `[env:...]`）；有多个 env 时显式加 `-Env <name>`。
 
-2. 定位手段：`.\mcu.cmd detect` 看端口和探针；用 SWD 读寄存器确认程序在跑。示例的 PC13 对应 `GPIOC->ODR` 地址 `0x4001100C`，bit13 每 500ms 翻转：
+2. 定位手段：`python mcu.py detect` 看端口和探针；用 SWD 读寄存器确认程序在跑。示例的 PC13 对应 `GPIOC->ODR` 地址 `0x4001100C`，bit13 每 500ms 翻转：
 
 ```powershell
 python tools\pyocd_shim.py commander -t stm32f103rc -M attach -c "go" -c "sleep 600" -c "read32 0x4001100C" -c "sleep 600" -c "read32 0x4001100C" -c "sleep 600" -c "read32 0x4001100C" -c "sleep 600" -c "read32 0x4001100C"
@@ -350,8 +350,8 @@ git commit -m "stage 9: own project builds"
 
 ## 卡住时的固定顺序
 
-1. `.\mcu.cmd detect`：端口和探针在不在。
-2. `.\mcu.cmd doctor`：工具链缺什么。
+1. `python mcu.py detect`：端口和探针在不在。
+2. `python mcu.py doctor`：工具链缺什么。
 3. 看本次操作的终端输出，对照 [troubleshooting.md](troubleshooting.md) 的症状。
 4. 平台细节（引脚、框架、接线）查 [stm32f030.md](stm32f030.md) / [stm32.md](stm32.md) / [esp32.md](esp32.md)。
 5. 每次只改一个变量：重新 build → flash → 观察，再走下一步。

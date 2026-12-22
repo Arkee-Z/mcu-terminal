@@ -1,6 +1,6 @@
 # macOS 兼容性（Apple Silicon 实测）
 
-本页汇总 macOS 上的安装、CLI、三块板子的实测结果和已知问题。macOS 使用跨平台 [`mcu.py`](../mcu.py) / [`mcu.sh`](../mcu.sh)；Windows 原有的 `mcu.cmd` / `mcu.ps1` 保持不变。更细的逐条记录见 [evidence/](evidence/README.md)。
+本页汇总 macOS 上的安装、CLI、三块板子的实测结果和已知问题。macOS 统一使用 Python CLI（`python3 mcu.py`）；`mcu.sh` 是可选的等价薄包装。Windows 原有的 `mcu.cmd` / `mcu.ps1` 仅保留兼容，不再作为文档入口。更细的逐条记录见 [evidence/](evidence/README.md)。
 
 ## 验证矩阵
 
@@ -13,15 +13,15 @@
 | ESP32 | CP2102 `/dev/cu.usbserial-0001` | ESP-IDF 与 Arduino 的构建/上传/串口/monitor；`merged-idf.bin` / `merged-arduino.bin` esptool 直刷 | [macos-esp32-verification.md](evidence/macos-esp32-verification.md) |
 | NUCLEO-F030R8 | 板载 ST-Link V2-1（`066C...`），VCP `/dev/cu.usbmodem103` | 构建；跨平台 helper 自动选探针烧录；banner/串口；交互式 monitor；ST-Link USB configuration 自动修复 | [macos-f030-verification.md](evidence/macos-f030-verification.md) |
 
-> 端口名来自对应验证时；换 USB 口/重启后会变化，一律以 `./mcu.sh detect` 为准。最后一次验证（2026-12-22）结束时连接的是 NUCLEO-F030R8；STM32F103 和 ESP32 已分别拔插切换。
+> 端口名来自对应验证时；换 USB 口/重启后会变化，一律以 `python3 mcu.py detect` 为准。最后一次验证（2026-12-22）结束时连接的是 NUCLEO-F030R8；STM32F103 和 ESP32 已分别拔插切换。
 
 ## 安装与入口
 
 Python 3.9+ 后用安装器（详见 [cross-platform.md](cross-platform.md)）：
 
 ```sh
-./install-toolchain.sh            # 首次安装 Python 包 + PlatformIO 平台/框架/工具链
-./install-toolchain.sh --dry-run
+python3 install_toolchain.py            # 首次安装 Python 包 + PlatformIO 平台/框架/工具链
+python3 install_toolchain.py --dry-run
 ```
 
 正常 `git clone` 会保留可执行位。若通过 zip/网盘同步后报 `Permission denied`：
@@ -31,18 +31,18 @@ chmod +x mcu.sh install-toolchain.sh install_toolchain.py \
   examples/stm32f030r8-blink/tools/flash_stm32f030.py
 ```
 
-入口：`./mcu.sh <command> ...`，或 `python3 mcu.py <command> ...`。命令/选项与 Windows 版相同，参数字典见 [README.md](../README.md) 与 `./mcu.sh help`。
+入口：`python3 mcu.py <command> ...`（`mcu.sh` 是等价的薄包装，可选）。命令/选项与 Windows 版相同，参数字典见 [README.md](../README.md) 与 `python3 mcu.py help`。
 
 ## 各板子验证命令与结果
 
 ### STM32F103：ST-Link V2
 
 ```sh
-./mcu.sh doctor
-./mcu.sh detect
-./mcu.sh build -Target stm32
-./mcu.sh flash -Target stm32
-./mcu.sh flash -Target stm32 -Method openocd \
+python3 mcu.py doctor
+python3 mcu.py detect
+python3 mcu.py build -Target stm32
+python3 mcu.py flash -Target stm32
+python3 mcu.py flash -Target stm32 -Method openocd \
   -Firmware examples/stm32-blink/.pio/build/bluepill_f103c8/firmware.elf
 ```
 
@@ -56,8 +56,8 @@ chmod +x mcu.sh install-toolchain.sh install_toolchain.py \
 条件：CH340 接 USART1（PA9/PA10），`BOOT0=1`。
 
 ```sh
-./mcu.sh flash -Target stm32 -Env f103-serial -Port /dev/cu.usbserial-10
-./mcu.sh monitor -Target stm32 -Port /dev/cu.usbserial-10 -Baud 115200
+python3 mcu.py flash -Target stm32 -Env f103-serial -Port /dev/cu.usbserial-10
+python3 mcu.py monitor -Target stm32 -Port /dev/cu.usbserial-10 -Baud 115200
 ```
 
 - stm32flash 0.7 通过 `serial_posix` 烧录：`Device ID: 0x0410`、`Wrote address 0x08000980 (100.00%) Done.`、`Starting execution at address 0x08000000... done.`；首次 2.61 s，捕获复测 1.40 s。
@@ -68,17 +68,17 @@ chmod +x mcu.sh install-toolchain.sh install_toolchain.py \
 ### ESP32：ESP-IDF / Arduino / esptool
 
 ```sh
-./mcu.sh build -Target esp32
-./mcu.sh flash -Target esp32 -Port /dev/cu.usbserial-0001
-./mcu.sh monitor -Target esp32 -Port /dev/cu.usbserial-0001 -Baud 115200
+python3 mcu.py build -Target esp32
+python3 mcu.py flash -Target esp32 -Port /dev/cu.usbserial-0001
+python3 mcu.py monitor -Target esp32 -Port /dev/cu.usbserial-0001 -Baud 115200
 
-./mcu.sh build -Target esp32 -Env esp32dev-arduino
-./mcu.sh flash -Target esp32 -Port /dev/cu.usbserial-0001 -Env esp32dev-arduino
-./mcu.sh monitor -Target esp32 -Port /dev/cu.usbserial-0001 -Env esp32dev-arduino -Baud 115200
+python3 mcu.py build -Target esp32 -Env esp32dev-arduino
+python3 mcu.py flash -Target esp32 -Port /dev/cu.usbserial-0001 -Env esp32dev-arduino
+python3 mcu.py monitor -Target esp32 -Port /dev/cu.usbserial-0001 -Env esp32dev-arduino -Baud 115200
 
-./mcu.sh flash -Target esp32 -Port /dev/cu.usbserial-0001 \
+python3 mcu.py flash -Target esp32 -Port /dev/cu.usbserial-0001 \
   -Method esptool -Firmware examples/esp32-blink/merged-idf.bin -Address 0x0
-./mcu.sh flash -Target esp32 -Port /dev/cu.usbserial-0001 \
+python3 mcu.py flash -Target esp32 -Port /dev/cu.usbserial-0001 \
   -Method esptool -Firmware examples/esp32-blink/merged-arduino.bin -Address 0x0
 ```
 
@@ -90,10 +90,10 @@ chmod +x mcu.sh install-toolchain.sh install_toolchain.py \
 ### NUCLEO-F030R8
 
 ```sh
-./mcu.sh detect
-./mcu.sh build -Target stm32 -Project examples/stm32f030r8-blink
-./mcu.sh flash -Target stm32 -Project examples/stm32f030r8-blink
-./mcu.sh monitor -Target stm32 -Port /dev/cu.usbmodem103 \
+python3 mcu.py detect
+python3 mcu.py build -Target stm32 -Project examples/stm32f030r8-blink
+python3 mcu.py flash -Target stm32 -Project examples/stm32f030r8-blink
+python3 mcu.py monitor -Target stm32 -Port /dev/cu.usbmodem103 \
   -Project examples/stm32f030r8-blink -Baud 115200
 ```
 
@@ -127,7 +127,7 @@ chmod +x mcu.sh install-toolchain.sh install_toolchain.py \
 - macOS 串口通常是 `/dev/cu.usbserial-*`（CP2102/CH340）、`/dev/cu.usbmodem*`（ST-Link VCP 等）。
 - `detect` 会过滤 `hwid == n/a` 的虚拟/蓝牙/音频端口（如 `/dev/cu.debug-console`、Bluetooth 端口）。如果确实要使用一个没有 USB VID/PID 的串口，直接显式传 `-Port`。
 - monitor 需要交互式终端；`Ctrl+C` 退出。ESP32/F030 的串口需要 USB-UART/VCP；STM32F103 的独立 ST-Link V2 没有 VCP，需外接 USB-TTL 才能看串口。
-- 串口没出现时先看 `./mcu.sh detect`，再参考 [troubleshooting.md](troubleshooting.md) 的驱动说明。
+- 串口没出现时先看 `python3 mcu.py detect`，再参考 [troubleshooting.md](troubleshooting.md) 的驱动说明。
 
 ## 未验证 / 限制
 

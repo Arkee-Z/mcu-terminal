@@ -1,3 +1,5 @@
+> **历史记录说明**：以下为旧入口时期的调查记录；当前统一入口为 `python mcu.py`（Linux/macOS 为 `python3 mcu.py`）。
+
 # ESP32 task evidence (2026-12-20, session)
 
 > Note: this is a preserved copy of the ESP32 teammate's session notes. Paths under `.tmp-work/` refer to the session scratch directory, which is not part of the deliverable; the key files were copied into this `docs/evidence/` folder. Some statements here (for example "build not verified") describe the state *before* the later normal-terminal verification; the final verified state is in [esp32-normal-terminal-verification.md](esp32-normal-terminal-verification.md), [../esp32.md](../esp32.md) and [../troubleshooting.md](../troubleshooting.md).
@@ -9,7 +11,7 @@
   tool-cmake 3.30.2; tool-ninja 1.9.0; tool-esptool 2.50400.0 (esptool 5.4.0); toolchain-esp32ulp 1.23800.240113.
 - Global esptool module 5.7.0 (`python -m esptool version`).
 - NOT installed: framework-arduinoespressif32, framework-arduinoespressif32-esp32-libs, toolchain-riscv32-esp (home `~/.platformio/packages`).
-- No usable ESP32 COM port: `.\mcu.cmd detect` → "No USB/UART serial ports found. Skipped Bluetooth/virtual ports: COM5, COM4, COM6, COM3" (see evidence/detect.txt).
+- No usable ESP32 COM port: `python mcu.py detect` → "No USB/UART serial ports found. Skipped Bluetooth/virtual ports: COM5, COM4, COM6, COM3" (see evidence/detect.txt).
 
 ## Project files (written)
 
@@ -27,7 +29,7 @@ Config parse verified (`evidence/project-config.txt`): default_envs = esp32dev; 
 1. `python -m platformio run -d .tmp-work/esp32/arduino-probe` (no shim): `PermissionError: ... ~/.platformio/platforms.lock` — home read-only in DSH workspace sandbox. Log: `arduino-probe-build.log`.
 2. ESP-IDF probe build with a copied core under `.tmp-work` (Chinese toolchain path): CMake try_compile stalled; process tree cmake → `ninja -v cmTC_...`, ninja idle, no cmd/gcc child. TryCompile `build.ninja` was GBK-invalid UTF-8 (see below). Log: `idf-probe-build.log`.
 3. ESP-IDF probe with home packages + workspace platforms: `PermissionError: ~/.platformio/packages.lock`.
-4. `.\mcu.cmd build -Target esp32 -Env esp32dev-idf` with early shim (CORE_DIR redirected to `.pio-state/core`): fails in ~3s: `ensurepip ... returned non-zero exit status 1`, `Missing the pip binary!` because IDF venv under `~/.platformio/penv/.espidf-6.1.1` was not reused. Log: `mcu-build-idf.log`.
+4. `python mcu.py build -Target esp32 -Env esp32dev-idf` with early shim (CORE_DIR redirected to `.pio-state/core`): fails in ~3s: `ensurepip ... returned non-zero exit status 1`, `Missing the pip binary!` because IDF venv under `~/.platformio/penv/.espidf-6.1.1` was not reused. Log: `mcu-build-idf.log`.
 5. With Lead's updated shim (CORE_DIR=home, cache redirected, lock no-op): build stalls at `Reading CMake configuration...`. Lead's own run: `.tmp-work/lead-idf-build.log` (also stalls there; log last line `Reading CMake configuration...`). My run: `idf-build-reuse-venv.log`.
 6. Minimal CMake+Ninja reproduction in ASCII temp dir: `cmake -S <TEMP>\cmake-mini -B ... -G Ninja -DCMAKE_C_COMPILER=<xtensa gcc>` stalls after `-- Detecting C compiler ABI info` (25s timeout). So the stall is not the Chinese path/project/PlatformIO.
 7. Ninja black-box tests (`ninja-cases.py`, `ninja-cases2.py`): a minimal `build out.txt` rule using a direct python.exe writer creates `out.txt` but the `ninja` process does not exit within the timeout; `cmd.exe /C` also hangs. (Sandbox/Ninja interaction; direct gcc compile from CMake's ninja did create the try_compile .obj.)

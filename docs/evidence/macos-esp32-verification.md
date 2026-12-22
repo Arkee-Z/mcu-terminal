@@ -2,7 +2,7 @@
 
 ## 结论
 
-在 macOS（Apple Silicon）上使用跨平台 CLI `mcu.py` / `mcu.sh`，对经典 ESP32 DevKit
+在 macOS（Apple Silicon）上使用 Python CLI（`python3 mcu.py`；当时也用过等价的 `mcu.sh` 薄包装），对经典 ESP32 DevKit
 （CP2102 USB-UART）验证了：
 
 - **ESP-IDF env**：构建、PlatformIO 上传、串口输出、交互式 monitor；
@@ -21,16 +21,16 @@
 
 ### 探测
 
-`./mcu.sh detect` 正确识别 `/dev/cu.usbserial-0001`（CP2102 USB to UART Bridge Controller）；
+`python3 mcu.py detect` 正确识别 `/dev/cu.usbserial-0001`（CP2102 USB to UART Bridge Controller）；
 `/dev/cu.debug-console`、Bluetooth 和蓝牙音频等 `hwid == n/a` 端口仍被过滤为 skipped。
 日志：[`macos-detect-esp32.log`](macos-detect-esp32.log)。
 
 ### ESP-IDF（默认 env）
 
 ```sh
-./mcu.sh build -Target esp32
-./mcu.sh flash -Target esp32 -Port /dev/cu.usbserial-0001
-./mcu.sh monitor -Target esp32 -Port /dev/cu.usbserial-0001 -Baud 115200
+python3 mcu.py build -Target esp32
+python3 mcu.py flash -Target esp32 -Port /dev/cu.usbserial-0001
+python3 mcu.py monitor -Target esp32 -Port /dev/cu.usbserial-0001 -Baud 115200
 ```
 
 - 首次构建（`.pio` 为空）：`BUILD_EXIT=0`，PlatformIO 计时 **169.80 s**；
@@ -44,14 +44,14 @@
   `target=esp32, cores=2` 以及 `LED ON`/`LED OFF`。
   日志：[`macos-esp32-serial-idf.log`](macos-esp32-serial-idf.log)
   （原始 log 前部含 ESP32 ROM 复位噪声，尾部为完整启动日志和 LED 行）。
-- 交互式 monitor：`./mcu.sh monitor -Target esp32 ...` 实测持续输出 `LED ON`/`LED OFF`，`Ctrl+C` 可退出。
+- 交互式 monitor：`python3 mcu.py monitor -Target esp32 ...` 实测持续输出 `LED ON`/`LED OFF`，`Ctrl+C` 可退出。
 
 ### Arduino env
 
 ```sh
-./mcu.sh build -Target esp32 -Env esp32dev-arduino
-./mcu.sh flash -Target esp32 -Port /dev/cu.usbserial-0001 -Env esp32dev-arduino
-./mcu.sh monitor -Target esp32 -Port /dev/cu.usbserial-0001 -Env esp32dev-arduino -Baud 115200
+python3 mcu.py build -Target esp32 -Env esp32dev-arduino
+python3 mcu.py flash -Target esp32 -Port /dev/cu.usbserial-0001 -Env esp32dev-arduino
+python3 mcu.py monitor -Target esp32 -Port /dev/cu.usbserial-0001 -Env esp32dev-arduino -Baud 115200
 ```
 
 - 构建：`[SUCCESS] Took 5.18 seconds`；RAM `23208 / 327680 B (7.1%)`、
@@ -66,9 +66,9 @@
 ### esptool 合并镜像直刷
 
 ```sh
-./mcu.sh flash -Target esp32 -Port /dev/cu.usbserial-0001 \
+python3 mcu.py flash -Target esp32 -Port /dev/cu.usbserial-0001 \
   -Method esptool -Firmware examples/esp32-blink/merged-idf.bin -Address 0x0
-./mcu.sh flash -Target esp32 -Port /dev/cu.usbserial-0001 \
+python3 mcu.py flash -Target esp32 -Port /dev/cu.usbserial-0001 \
   -Method esptool -Firmware examples/esp32-blink/merged-arduino.bin -Address 0x0
 ```
 
@@ -84,4 +84,4 @@
   Windows 的 CMake/中文路径保护只在 Windows 生效，macOS 未测试中文路径场景。
 - 当前测试机上只有 ESP32 和 CP2102；NUCLEO-F030R8 未在 macOS 上验证。
 - 最后一次烧录是 Arduino 合并镜像 `merged-arduino.bin`（直接 esptool），之后串口/monitor 均正常；
-  默认 env 可用 `./mcu.sh flash -Target esp32 -Port /dev/cu.usbserial-0001` 重新烧回。
+  默认 env 可用 `python3 mcu.py flash -Target esp32 -Port /dev/cu.usbserial-0001` 重新烧回。

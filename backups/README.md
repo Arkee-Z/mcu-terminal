@@ -37,7 +37,7 @@
 
 ```powershell
 # 在 mcu-terminal 根目录；仅在本地存在该备份文件时可用
-.\mcu.cmd flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin
+python mcu.py flash -Target stm32 -Firmware backups\stm32f103rc-64k-original-20261220-225446.bin
 ```
 
 等价的手工 OpenOCD 命令见 [docs/stm32.md](../docs/stm32.md) 的“备份与恢复”一节。

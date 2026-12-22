@@ -2,7 +2,7 @@
 
 ## 结论
 
-在 macOS（Apple Silicon）上使用跨平台 CLI `mcu.py` / `mcu.sh` 验证了 NUCLEO-F030R8：
+在 macOS（Apple Silicon）上使用 Python CLI（`python3 mcu.py`；当时也用过等价的 `mcu.sh` 薄包装）验证了 NUCLEO-F030R8：
 
 - 构建、跨平台 Python/OpenOCD helper 烧录（自动选中板载 ST-Link V2-1）、`Verified OK`；
 - 板载 VCP `/dev/cu.usbmodem103` 串口 banner + `LED ON`/`LED OFF`；
@@ -23,7 +23,7 @@
 
 刚接入 Nucleo 时：
 
-- `./mcu.sh detect`：没有 `/dev/cu.*` VCP，也没有 ST-Link 探针；
+- `python3 mcu.py detect`：没有 `/dev/cu.*` VCP，也没有 ST-Link 探针；
 - ioreg 能看到 `STM32 STLink@...`（VID/PID `0483:374b`，序列号 `066C...`），但没有子接口；
 - pyusb 显示 `Configuration not set`，`set_configuration(1)` 报 `Other error`；
 - OpenOCD 报 `claim interface failed`。
@@ -37,7 +37,7 @@
 - `mcu.py` 的 `show_ports_and_probes()`（doctor/detect）、`cmd_flash()`、`cmd_monitor()` 以及
   F030 helper 的 `flash_f030_elf()` / `pyocd_list()` 会调用它；
 - 修复成功会打印 `NOTE: macOS ST-Link USB configuration was unset; re-enabled it.`。
-- 自动修复日志：[`macos-stlink-auto-repair.log`](macos-stlink-auto-repair.log)（先人为把 configuration 设为 0，再运行 `./mcu.sh detect`，一次调用内恢复 VCP + 探针）。
+- 自动修复日志：[`macos-stlink-auto-repair.log`](macos-stlink-auto-repair.log)（先人为把 configuration 设为 0，再运行 `python3 mcu.py detect`，一次调用内恢复 VCP + 探针）。
 
 > 如果同一问题反复出现（拔插后再次无 VCP/无探针），除本自动修复外，也可尝试把 ST-Link 经 USB 2.0 hub + USB-C→USB-A 转接后接入（社区对 Apple Silicon USB-C 与 ST-Link 兼容性的常见规避方式）；本机尚未验证 hub 方案。
 
@@ -46,7 +46,7 @@
 ### 探测
 
 ```sh
-./mcu.sh detect
+python3 mcu.py detect
 ```
 
 修复后正确显示：
@@ -59,7 +59,7 @@
 ### 构建
 
 ```sh
-./mcu.sh build -Target stm32 -Project examples/stm32f030r8-blink
+python3 mcu.py build -Target stm32 -Project examples/stm32f030r8-blink
 ```
 
 - `BUILD_EXIT=0`；`[SUCCESS] Took 1.84 seconds`；
@@ -69,7 +69,7 @@
 ### 烧录（跨平台 Python/OpenOCD helper）
 
 ```sh
-./mcu.sh flash -Target stm32 -Project examples/stm32f030r8-blink
+python3 mcu.py flash -Target stm32 -Project examples/stm32f030r8-blink
 ```
 
 - `FLASH_EXIT=0`；`mcu.py` 先用 PlatformIO 构建，再调用跨平台 helper（不调用 Windows 的 PowerShell `upload_command`）；
@@ -81,7 +81,7 @@
 ### 串口 / monitor
 
 ```sh
-./mcu.sh monitor -Target stm32 -Port /dev/cu.usbmodem103 \
+python3 mcu.py monitor -Target stm32 -Port /dev/cu.usbmodem103 \
   -Project examples/stm32f030r8-blink -Baud 115200
 ```
 

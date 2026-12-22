@@ -18,13 +18,13 @@ as `COM9`. The ST-Link V2 has no virtual COM port.
 ```powershell
 # from the kit root (mcu-terminal)
 # default ST-Link route (needs ST-Link + BOOT0=0)
-.\mcu.cmd build -Target stm32
-.\mcu.cmd flash -Target stm32
-.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
+python mcu.py build -Target stm32
+python mcu.py flash -Target stm32
+python mcu.py monitor -Target stm32 -Port COM9 -Baud 115200
 
 # UART-bootloader route (CH340 on com port, BOOT0 high at reset)
-.\mcu.cmd flash -Target stm32 -Env f103-serial -Port COM9
-.\mcu.cmd monitor -Target stm32 -Port COM9 -Baud 115200
+python mcu.py flash -Target stm32 -Env f103-serial -Port COM9
+python mcu.py monitor -Target stm32 -Port COM9 -Baud 115200
 ```
 
 For normal power-on boot, set BOOT0 back to 0 after serial flashing. Full
